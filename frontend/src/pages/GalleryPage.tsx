@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Loader2, Plus, Search, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  ImageOff,
+  Loader2,
+  Plus,
+  Search,
+  SearchX,
+  Users,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api/client";
@@ -310,6 +321,16 @@ export function GalleryPage() {
     statuses.length +
     (q ? 1 : 0);
 
+  function resetFilters() {
+    setQ("");
+    setCats([]);
+    setTags([]);
+    setChars([]);
+    setArtists([]);
+    setRatings([]);
+    setStatuses([]);
+  }
+
   function toggle(list: string[], set: (v: string[]) => void, value: string) {
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   }
@@ -447,18 +468,7 @@ export function GalleryPage() {
                 ))}
               </div>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <button
-                  className="btn sm ghost"
-                  onClick={() => {
-                    setQ("");
-                    setCats([]);
-                    setTags([]);
-                    setChars([]);
-                    setArtists([]);
-                    setRatings([]);
-                    setStatuses([]);
-                  }}
-                >
+                <button className="btn sm ghost" onClick={resetFilters}>
                   Reset all
                 </button>
                 <span className="mono-sm">{total} results</span>
@@ -495,9 +505,24 @@ export function GalleryPage() {
       )}
       {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
       {!loading && !error && items.length === 0 && (
-        <div style={{ padding: 48, textAlign: "center" }} className="muted">
-          No commissions yet.
-          {canWrite && " Click “+ New” to add one."}
+        <div className="empty-state">
+          {activeCount > 0 ? (
+            <>
+              <SearchX />
+              <p>Nothing matches these filters.</p>
+              <button className="btn sm" onClick={resetFilters}>
+                Reset filters
+              </button>
+            </>
+          ) : (
+            <>
+              <ImageOff />
+              <p>
+                No commissions yet.
+                {canWrite && " Click “+ New” to add one."}
+              </p>
+            </>
+          )}
         </div>
       )}
       {items.length > 0 && (

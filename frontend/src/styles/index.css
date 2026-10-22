@@ -427,6 +427,24 @@ a.chip:hover,
   box-shadow: none;
   border-color: var(--rule);
 }
+/* nothing to show: no works yet, or none match the active filters */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 72px 24px;
+  text-align: center;
+  color: var(--mute);
+  animation: fade-up 220ms ease-out;
+}
+.empty-state > svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.5;
+  color: var(--rule-3);
+}
+.empty-state p { margin: 0; }
 /* zero-height marker the gallery observes to auto-load before the real bottom */
 .fa-sentinel {
   height: 1px;
