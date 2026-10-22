@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { Cover as CoverType, ImagePreset } from "../api/types";
 import { DerivedImg, presetSrcSet, presetUrl } from "./DerivedImg";
@@ -17,15 +17,17 @@ export function Cover({
   size?: ImagePreset; // derivative preset for this surface; originals never load here
   sizes?: string; // when set, expose the derivative srcset and let the browser pick
 }) {
-  // label the placeholder until the derivative actually paints, so a slow
-  // network reads as "loading" rather than an empty hatched box
-  const [loaded, setLoaded] = useState(false);
   const src = cover ? presetUrl(cover.image_urls, size, cover.url) : undefined;
   const srcSet =
     cover && sizes ? presetSrcSet(cover.image_urls, cover.width, cover.height) : undefined;
-  // re-arm the label whenever the resolved source changes: a new cover, preset
-  // or freshly generated derivative all swap the underlying <img src/srcset>
-  useEffect(() => setLoaded(false), [src, srcSet]);
+  // label the placeholder until the derivative actually paints, so a slow
+  // network reads as "loading" rather than an empty hatched box. Tracking which
+  // source loaded (rather than a boolean reset in an effect) re-arms the label
+  // whenever the src/srcset swaps, and can't race a cached image whose load
+  // event lands before a post-paint effect would have run.
+  const sourceKey = `${src ?? ""}|${srcSet ?? ""}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loaded = loadedKey === sourceKey;
 
   const ar =
     ratio ??
@@ -63,7 +65,7 @@ export function Cover({
         alt=""
         style={imgStyle}
         loading="lazy"
-        onLoad={() => setLoaded(true)}
+        onLoad={() => setLoadedKey(sourceKey)}
       />
     </div>
   );
