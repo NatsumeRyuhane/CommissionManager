@@ -10,6 +10,7 @@
   --rule: #e6e3dc;
   --rule-2: #d8d4ca;
   --rule-3: #c4bfb4; /* hovered field / control borders */
+  --surface: #fefdfb; /* a sheet resting on the paper (detail cards) */
   --cat-bg: #e7f0ed;    --cat-fg: #2f6a55;
   --tag-bg: #efeae0;    --tag-fg: #8a6a2c;
   --rate-bg: #f1e3df;   --rate-fg: #9b3b2b;
@@ -661,8 +662,16 @@ a.chip:hover,
   animation: modal-pop 160ms ease-out;
 }
 
-/* ---- detail ---- */
-.page-title { padding: 36px 64px 8px; }
+/* ---- detail ----
+   The page is laid out as sheets on the paper: a summary card and a
+   lifecycle card in the main column, and an info card in a sticky rail.
+   They rest on the page (border, no shadow) on the same gutter line the top
+   bar card outdents past, so the floating bar stays the one raised layer. */
+.detail-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
 .page-title h1 {
   margin: 0;
   font-size: 36px;
@@ -679,35 +688,37 @@ a.chip:hover,
 
 
 .detail-layout {
-  display: flex;
-  align-items: stretch;
-  min-height: calc(100vh - var(--topbar-clear));
-  background: var(--paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 16px;
+  padding: 16px var(--gutter) 48px;
   animation: fade-up 220ms ease-out;
 }
-.detail-main { flex: 1; min-width: 0; }
+.detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.detail-summary { padding: 28px 32px 26px; }
 .detail-description {
-  margin: 0;
-  padding: 12px 64px 8px;
-  max-width: 760px;
+  margin: 14px 0 0;
+  max-width: 68ch;
   color: var(--ink-2);
   line-height: 1.7;
   font-size: 14px;
 }
 
+/* the info card itself sticks just below the floating top bar */
 .detail-rail {
-  width: 320px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--rule);
-  background: #fbfaf6;
-}
-/* the column stretches with the page; its content stays pinned below the top bar */
-.detail-rail-inner {
   position: sticky;
   top: var(--topbar-clear);
-  max-height: calc(100vh - var(--topbar-clear));
+  max-height: calc(100vh - var(--topbar-clear) - var(--gutter));
   overflow-y: auto;
-  padding: 32px 24px;
+}
+.detail-rail-inner {
+  padding: 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -731,27 +742,16 @@ a.chip:hover,
 }
 .detail-meta-block { display: flex; flex-direction: column; gap: 6px; }
 
-.detail-lifecycle {
-  margin-top: 24px;
-  padding: 24px 48px 48px;
-  border-top: 1px solid var(--rule);
-  animation: fade-up 260ms ease-out;
-}
+.detail-lifecycle { padding: 20px 24px 24px; }
 
 @media (max-width: 880px) {
-  .detail-layout { flex-direction: column; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
   .detail-rail {
-    width: 100%;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .detail-rail-inner {
     position: static;
     max-height: none;
   }
-  .page-title { padding: 28px 24px 8px; }
-  .detail-description { padding: 10px 24px 8px; }
-  .detail-lifecycle { padding: 20px 20px 40px; }
+  .detail-summary { padding: 24px 22px 22px; }
+  .detail-lifecycle { padding: 18px 18px 22px; }
 }
 
 .error-text { color: var(--warn); font-size: 13px; }
@@ -2583,7 +2583,7 @@ a.chip:focus-visible,
 .alias-parent-list,
 .picker-grid,
 .bookshelf-row,
-.detail-rail-inner,
+.detail-rail,
 .settings-sidebar,
 .settings-table-wrap {
   scrollbar-width: thin;
@@ -2698,11 +2698,12 @@ a.chip:focus-visible,
   .fa-tile .label-row,
   .fa-tile .caption { display: none; }
 
-  .page-title { padding: 22px 16px 6px; }
+  .detail-layout { gap: 10px; padding-top: 10px; }
+  .detail-main { gap: 10px; }
   .page-title h1 { font-size: 26px; }
-  .detail-description { padding: 8px 16px 6px; }
-  .detail-rail-inner { padding: 20px 16px; }
-  .detail-lifecycle { padding: 18px 12px 36px; }
+  .detail-summary { padding: 20px 16px 18px; }
+  .detail-rail-inner { padding: 18px 16px; }
+  .detail-lifecycle { padding: 16px 12px 18px; }
 
   .edit-main { padding: 18px 14px 30px; }
   .edit-rail { padding: 18px 14px 32px; }

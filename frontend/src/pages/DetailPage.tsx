@@ -117,42 +117,44 @@ export function DetailPage() {
         )}
       </TopBar>
 
-      {/* scrolling content + sticky side rail; images open in the viewer from the stage list */}
+      {/* scrolling cards + sticky info card; images open in the viewer from the stage list */}
       <div className="detail-layout">
         <div className="detail-main">
-          <div className="page-title">
-            <div className="row gap-8 wrap" style={{ marginBottom: 10 }}>
-              {data.categories.map((c) => (
-                <Chip key={c} kind="cat">{c}</Chip>
-              ))}
-              {data.rating && (
-                <Chip kind="rating">
-                  {data.rating.charAt(0).toUpperCase() + data.rating.slice(1)}
-                </Chip>
+          <section className="detail-card detail-summary">
+            <div className="page-title">
+              <div className="row gap-8 wrap" style={{ marginBottom: 10 }}>
+                {data.categories.map((c) => (
+                  <Chip key={c} kind="cat">{c}</Chip>
+                ))}
+                {data.rating && (
+                  <Chip kind="rating">
+                    {data.rating.charAt(0).toUpperCase() + data.rating.slice(1)}
+                  </Chip>
+                )}
+                {data.status && (
+                  <Chip kind="status">
+                    {data.status.charAt(0).toUpperCase() + data.status.slice(1)}
+                  </Chip>
+                )}
+                {data.tags.map((t) => (
+                  <Chip key={t} kind="tag">{t}</Chip>
+                ))}
+              </div>
+              {/* the muted color keeps the placeholder distinguishable from a
+                  commission literally titled "Untitled Commission" */}
+              <h1 style={data.title ? undefined : { color: "var(--mute)" }}>
+                {data.title || "Untitled Commission"}
+              </h1>
+              {subBits.length > 0 && (
+                <div className="sub mono">{subBits.join(" · ")}</div>
               )}
-              {data.status && (
-                <Chip kind="status">
-                  {data.status.charAt(0).toUpperCase() + data.status.slice(1)}
-                </Chip>
-              )}
-              {data.tags.map((t) => (
-                <Chip key={t} kind="tag">{t}</Chip>
-              ))}
             </div>
-            {/* the muted color keeps the placeholder distinguishable from a
-                commission literally titled "Untitled Commission" */}
-            <h1 style={data.title ? undefined : { color: "var(--mute)" }}>
-              {data.title || "Untitled Commission"}
-            </h1>
-            {subBits.length > 0 && (
-              <div className="sub mono">{subBits.join(" · ")}</div>
+            {data.description && (
+              <p className="detail-description">{data.description}</p>
             )}
-          </div>
-          {data.description && (
-            <p className="detail-description">{data.description}</p>
-          )}
+          </section>
 
-          <div className="detail-lifecycle">
+          <section className="detail-card detail-lifecycle">
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
               <div className="row gap-8">
                 <strong style={{ fontSize: 15 }}>Lifecycle</strong>
@@ -165,10 +167,10 @@ export function DetailPage() {
               nodes={lifecycle}
               coverFileId={data.cover?.file_id ?? null}
             />
-          </div>
+          </section>
         </div>
 
-        <aside className="detail-rail">
+        <aside className="detail-card detail-rail">
           <div className="detail-rail-inner">
             {/* Rail visibility row removed for the same reason as the crumb
                 chip — anything on this page is public by construction. */}
@@ -227,29 +229,31 @@ function DetailSkeleton() {
       />
       <div className="detail-layout" aria-busy="true">
         <div className="detail-main">
-          <div className="page-title">
-            <div className="row gap-8 wrap" style={{ marginBottom: 10 }}>
-              <Skeleton w={72} h={22} radius={999} />
-              <Skeleton w={58} h={22} radius={999} />
-              <Skeleton w={88} h={22} radius={999} />
+          <section className="detail-card detail-summary">
+            <div className="page-title">
+              <div className="row gap-8 wrap" style={{ marginBottom: 10 }}>
+                <Skeleton w={72} h={22} radius={999} />
+                <Skeleton w={58} h={22} radius={999} />
+                <Skeleton w={88} h={22} radius={999} />
+              </div>
+              <Skeleton w="55%" h={34} style={{ marginBottom: 10 }} />
+              <Skeleton w={150} h={12} />
             </div>
-            <Skeleton w="55%" h={34} style={{ marginBottom: 10 }} />
-            <Skeleton w={150} h={12} />
-          </div>
-          <div className="detail-description">
-            <Skeleton w="100%" h={13} style={{ marginBottom: 8 }} />
-            <Skeleton w="94%" h={13} style={{ marginBottom: 8 }} />
-            <Skeleton w="72%" h={13} />
-          </div>
-          <div className="detail-lifecycle">
+            <div className="detail-description">
+              <Skeleton w="100%" h={13} style={{ marginBottom: 8 }} />
+              <Skeleton w="94%" h={13} style={{ marginBottom: 8 }} />
+              <Skeleton w="72%" h={13} />
+            </div>
+          </section>
+          <section className="detail-card detail-lifecycle">
             <Skeleton w={160} h={16} style={{ marginBottom: 16 }} />
             <div className="col gap-12">
               <Skeleton w="100%" h={120} />
               <Skeleton w="100%" h={120} />
             </div>
-          </div>
+          </section>
         </div>
-        <aside className="detail-rail">
+        <aside className="detail-card detail-rail">
           <div className="detail-rail-inner">
             {[64, 80].map((labelW) => (
               <div className="detail-meta-block" key={labelW}>
