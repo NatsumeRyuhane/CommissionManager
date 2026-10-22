@@ -62,8 +62,10 @@
 - [x] Mobile layouts (Phase 2)
 - [x] Interaction polish: covers fade in once painted, gallery tiles rise in as they
   scroll into view, stale results dim while filters refetch, filtered "no matches"
-  empty state with reset, top bar floats as a frosted inset card that lifts on
-  scroll, eased hover states, consistent keyboard focus rings, softer field focus
+  empty state with reset, top bar floats as a frosted card that outdents past the
+  content gutter, lifts on scroll and carries the breadcrumb trail, commission
+  detail page laid out as resting cards, eased hover states, consistent keyboard
+  focus rings, softer field focus
 
 ### Deploy
 - [x] `deploy/docker-compose.dev.yml` (Postgres for local dev)
