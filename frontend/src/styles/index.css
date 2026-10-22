@@ -233,6 +233,9 @@ a.chip:hover,
 .btn.sm { height: 26px; padding: 0 8px; font-size: 12px; }
 .btn.sm svg { width: 13px; height: 13px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* a disclosure button's chevron flips with its aria-expanded state */
+.disclosure-chevron { transition: transform 200ms var(--ease-out); }
+[aria-expanded="true"] > .disclosure-chevron { transform: rotate(180deg); }
 
 /* ---- fields ---- */
 .field {

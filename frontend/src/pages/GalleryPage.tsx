@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
-  ChevronUp,
   ImageOff,
   Loader2,
   Plus,
@@ -386,7 +385,7 @@ export function GalleryPage() {
                 {activeCount}
               </span>
             )}
-            {filterOpen ? <ChevronUp /> : <ChevronDown />}
+            <ChevronDown className="disclosure-chevron" />
           </button>
           {filterOpen && <div className="popover-scrim" onClick={() => setFilterOpen(false)} />}
           {filterOpen && (
