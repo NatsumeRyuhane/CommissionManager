@@ -35,15 +35,18 @@ const STAGGER_STEPS = 12;
  *  preserving left-to-right, top-to-bottom order within the balancing.
  *  `columns` is an upper bound; narrow viewports drop to 3 then 2.
  *  `skeletonCount` appends that many loading placeholders after the real items,
- *  balanced into the same columns (used while the next page is loading). */
+ *  balanced into the same columns (used while the next page is loading).
+ *  `refreshing` dims the current items while a replacement result set loads. */
 export function FaGallery({
   items,
   columns: maxColumns = 4,
   skeletonCount = 0,
+  refreshing = false,
 }: {
   items: CommissionListItem[];
   columns?: number;
   skeletonCount?: number;
+  refreshing?: boolean;
 }) {
   const columns = useViewportColumns(maxColumns);
   const cols: {
@@ -72,9 +75,9 @@ export function FaGallery({
 
   return (
     <div
-      className="fa-grid"
+      className={`fa-grid${refreshing ? " is-refreshing" : ""}`}
       style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
-      aria-busy={skeletonCount > 0 || undefined}
+      aria-busy={skeletonCount > 0 || refreshing || undefined}
     >
       {cols.map((col, i) => (
         <div className="fa-col" key={i}>

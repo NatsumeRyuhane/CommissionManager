@@ -276,6 +276,9 @@ export function GalleryPage() {
   }, [q, cats, tags, chars, artists, ratings, statuses, maxRating, sort, order, limit]);
 
   const hasMore = items.length < total;
+  // A query change resets `limit` to one page, so loading at that limit with
+  // items already on screen means they're about to be replaced, not extended.
+  const refreshing = loading && limit === PAGE_SIZE && items.length > 0;
 
   // Auto-load the next page as the sentinel nears the viewport. We only attach
   // the observer while idle (no in-flight request or error) and more pages
@@ -504,8 +507,9 @@ export function GalleryPage() {
           // while a "load more" is in flight, tail the grid with placeholders for
           // the page being fetched (clamped to however many actually remain)
           skeletonCount={
-            loading && hasMore ? Math.min(PAGE_SIZE, total - items.length) : 0
+            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - items.length) : 0
           }
+          refreshing={refreshing}
         />
       )}
       {/* drives auto-load; sized to nothing, positioned at the list's end */}
