@@ -296,8 +296,13 @@ export function TopBar({
         </div>
       )}
       {hasTools && (
-        <div className="topbar-tools" ref={toolsRef}>
-          {children}
+        // the wrapper holds the rail's edge fade on phones; the fade can't be a
+        // mask on the rail itself, since a mask clips everything painted
+        // inside it — including the fixed-position filter sheet and scrim
+        <div className="topbar-tools-wrap">
+          <div className="topbar-tools" ref={toolsRef}>
+            {children}
+          </div>
         </div>
       )}
       <div className="topbar-account" ref={accountRef}>
