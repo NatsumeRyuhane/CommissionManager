@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import type { Character, CharacterPageDirectoryItem } from "../api/types";
 import { Chip } from "../components/Chip";
 import { Cover } from "../components/Cover";
-import { TopBar } from "../components/TopBar";
+import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 
 /** Public directory of characters with shareable pages.
@@ -42,17 +42,9 @@ export function CharactersDirectoryPage() {
 
   return (
     <div className="app">
-      <TopBar>
+      <TopBar crumbs={<Crumb>Characters</Crumb>}>
         <span className="mono-sm muted">{pages.length} characters</span>
       </TopBar>
-
-      <div className="detail-crumb">
-        <Link to="/" className="mono-sm muted">
-          ← gallery
-        </Link>
-        <span className="mono-sm muted">/</span>
-        <strong className="detail-crumb-title">Characters</strong>
-      </div>
 
       {loading && (
         <div style={{ padding: 24 }} className="mono-sm">

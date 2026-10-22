@@ -12,7 +12,7 @@ import { Chip } from "../components/Chip";
 import { CopyJsonButton } from "../components/CopyJsonButton";
 import { LifecycleStagesList } from "../components/LifecycleStagesList";
 import { Skeleton } from "../components/Skeleton";
-import { TopBar } from "../components/TopBar";
+import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 
 /**
@@ -89,7 +89,13 @@ export function DetailPage() {
 
   return (
     <div className="app">
-      <TopBar>
+      <TopBar
+        crumbs={
+          <Crumb dim={!data.title} meta={`#${paddedId}`}>
+            {data.title || "Untitled Commission"}
+          </Crumb>
+        }
+      >
         {canWrite && <CopyJsonButton id={data.id} />}
         {canWrite && (
           <a className="btn sm" href={api.filesExportUrl(data.id)} download>
@@ -110,23 +116,6 @@ export function DetailPage() {
           </button>
         )}
       </TopBar>
-
-      {/* breadcrumb sub-header */}
-      <div className="detail-crumb">
-        <Link to="/" className="mono-sm muted">← gallery</Link>
-        <span className="mono-sm muted">/</span>
-        <strong
-          className="detail-crumb-title"
-          style={data.title ? undefined : { color: "var(--mute)", fontWeight: 400 }}
-        >
-          {data.title || "Untitled Commission"}
-        </strong>
-        <span className="mono-sm muted">#{paddedId}</span>
-        {/* Commission-level visibility chip removed — by construction
-            anything reaching this page is publicly visible (admins are
-            redirected to /edit, and non-admins only ever see public
-            commissions thanks to the gallery / detail gating). */}
-      </div>
 
       {/* scrolling content + sticky side rail; images open in the viewer from the stage list */}
       <div className="detail-layout">
@@ -229,11 +218,13 @@ export function DetailPage() {
 function DetailSkeleton() {
   return (
     <div className="app">
-      <TopBar />
-      <div className="detail-crumb">
-        <Skeleton w={56} h={12} />
-        <Skeleton w={200} h={14} />
-      </div>
+      <TopBar
+        crumbs={
+          <Crumb>
+            <Skeleton w={200} h={14} />
+          </Crumb>
+        }
+      />
       <div className="detail-layout" aria-busy="true">
         <div className="detail-main">
           <div className="page-title">

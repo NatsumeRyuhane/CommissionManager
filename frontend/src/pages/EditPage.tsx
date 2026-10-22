@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import type {
@@ -21,7 +21,7 @@ import { CoverFocalEditor, type StagedFocal } from "../components/CoverFocalEdit
 import { Skeleton } from "../components/Skeleton";
 import { StagesEditor } from "../components/StagesEditor";
 import { TaxonomyPicker } from "../components/TaxonomyPicker";
-import { TopBar } from "../components/TopBar";
+import { Crumb, TopBar } from "../components/TopBar";
 import { FieldVisibilityToggle, VisibilityToggle } from "../components/VisibilityToggle";
 import { useAuth } from "../hooks/useAuth";
 
@@ -569,7 +569,20 @@ export function EditPage() {
 
   return (
     <div className="app">
-      <TopBar>
+      {/* The crumb mirrors DetailPage so navigation reads the same on both
+          pages — it shows the *current* draft title (local input state), not
+          the server snapshot, so the user sees what they're naming the
+          commission as they type. */}
+      <TopBar
+        crumbs={
+          <Crumb
+            dim={!title.trim()}
+            meta={`#${String(commissionId).padStart(3, "0")}`}
+          >
+            {title.trim() || "Untitled Commission"}
+          </Crumb>
+        }
+      >
         <span className="mono-sm muted">editing</span>
         {hasPendingUploads && (
           <span
@@ -630,22 +643,6 @@ export function EditPage() {
           Done
         </button>
       </TopBar>
-
-      {/* Breadcrumb mirrors DetailPage so navigation reads the same on both
-          pages — the title reflects the *current* draft (local input state),
-          not the server snapshot, so the user can see what they're naming the
-          commission as they type. */}
-      <div className="detail-crumb">
-        <Link to="/" className="mono-sm muted">← gallery</Link>
-        <span className="mono-sm muted">/</span>
-        <strong
-          className="detail-crumb-title"
-          style={title.trim() ? undefined : { color: "var(--mute)", fontWeight: 400 }}
-        >
-          {title.trim() || "Untitled Commission"}
-        </strong>
-        <span className="mono-sm muted">#{String(commissionId).padStart(3, "0")}</span>
-      </div>
 
       {/* Edits persist through the debounced auto-save; the form element only
           groups the fields. Block native submit so Enter can't trigger a
