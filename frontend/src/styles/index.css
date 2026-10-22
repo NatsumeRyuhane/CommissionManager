@@ -328,7 +328,9 @@ a.chip:hover,
   padding: 16px 24px;
 }
 .fa-col { display: flex; flex-direction: column; gap: 12px; }
-.fa-grid { animation: fade-up 220ms ease-out; }
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
 .fa-tile {
   position: relative;
   border-radius: var(--r);
@@ -337,6 +339,11 @@ a.chip:hover,
   background: var(--paper-2);
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+  /* tiles ripple in as they mount (FaGallery sets --stagger per tile).
+     backwards fill only holds the start frame through the delay, so the
+     finished animation doesn't pin transform and block the hover lift */
+  animation: tile-in 380ms var(--ease-out) backwards;
+  animation-delay: calc(var(--stagger, 0) * 30ms);
 }
 .fa-tile:hover {
   transform: translateY(-2px);
@@ -406,6 +413,7 @@ a.chip:hover,
 .fa-tile.is-skeleton {
   cursor: default;
   pointer-events: none;
+  animation: none; /* placeholders appear at once: they *are* the feedback */
 }
 .fa-tile.is-skeleton:hover {
   transform: none;

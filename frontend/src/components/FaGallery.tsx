@@ -28,6 +28,9 @@ function useViewportColumns(max: number) {
  *  a real, varied waterfall instead of a grid of identical squares. */
 const SKELETON_RATIOS = [0.8, 1, 1.3, 0.7, 1.1, 0.9, 1.2, 0.75];
 
+/** Distinct entrance-delay steps tiles cycle through (see .fa-tile in CSS). */
+const STAGGER_STEPS = 12;
+
 /** FurAffinity-style column layout: items flow into N height-balanced columns,
  *  preserving left-to-right, top-to-bottom order within the balancing.
  *  `columns` is an upper bound; narrow viewports drop to 3 then 2.
@@ -43,18 +46,21 @@ export function FaGallery({
   skeletonCount?: number;
 }) {
   const columns = useViewportColumns(maxColumns);
-  const cols: { h: number; items: CommissionListItem[]; skeletons: number[] }[] = Array.from(
-    { length: columns },
-    () => ({ h: 0, items: [], skeletons: [] })
-  );
-  for (const it of items) {
+  const cols: {
+    h: number;
+    items: { item: CommissionListItem; stagger: number }[];
+    skeletons: number[];
+  }[] = Array.from({ length: columns }, () => ({ h: 0, items: [], skeletons: [] }));
+  items.forEach((it, i) => {
     const target = cols.reduce((a, b) => (a.h <= b.h ? a : b));
     // coverless tiles render a square placeholder, so weigh them as 1:1
     const ratio =
       it.cover?.width && it.cover?.height ? it.cover.width / it.cover.height : 1;
-    target.items.push(it);
+    // entrance delay step: cycles so each freshly loaded page ripples in
+    // without the tail of a long page waiting noticeably
+    target.items.push({ item: it, stagger: i % STAGGER_STEPS });
     target.h += 1 / ratio + 0.1;
-  }
+  });
   // continue the same shortest-column balancing for the placeholders so they
   // pick up where the real tiles left off
   for (let i = 0; i < skeletonCount; i++) {
@@ -72,7 +78,7 @@ export function FaGallery({
     >
       {cols.map((col, i) => (
         <div className="fa-col" key={i}>
-          {col.items.map((it) => {
+          {col.items.map(({ item: it, stagger }) => {
             const dims =
               it.cover?.width && it.cover?.height
                 ? `${it.cover.width}×${it.cover.height}`
@@ -89,6 +95,7 @@ export function FaGallery({
                 className={`fa-tile${ratingClass}${privateClass}`}
                 key={it.id}
                 title={privateClass ? "Not publicly visible" : undefined}
+                style={{ "--stagger": stagger } as React.CSSProperties}
               >
                 <Cover
                   cover={it.cover}
