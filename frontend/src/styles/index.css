@@ -135,7 +135,10 @@ a { color: inherit; text-decoration: none; }
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
-  min-height: var(--topbar-h);
+  /* a literal, not var(--topbar-h): that var is fed back from this card's own
+     measured height, so using it here would ratchet the card to its tallest
+     (wrapped) size and never let it shrink back when the viewport widens */
+  min-height: 50px;
   margin: var(--topbar-gap) calc(var(--gutter) - var(--card-overhang)) 0;
   /* less the 1px border, so contents land exactly on the gutter line */
   padding: 8px calc(var(--card-overhang) - 1px);
