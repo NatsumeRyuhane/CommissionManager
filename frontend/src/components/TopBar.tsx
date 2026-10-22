@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LogIn, LogOut, Settings, UnlockKeyhole } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -84,6 +84,24 @@ export function TopBar({
     };
   }, [siteTitle]);
 
+  // Publish the card's real height as --topbar-h: it wraps to extra rows when
+  // a page has many actions or the viewport is narrow, and sticky rails
+  // (via --topbar-clear) must clear whatever height it actually has.
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => {
+      root.style.setProperty("--topbar-h", `${bar.offsetHeight}px`);
+    });
+    ro.observe(bar);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--topbar-h");
+    };
+  }, []);
+
   // shadow the sticky bar only once content has scrolled beneath it
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -94,7 +112,7 @@ export function TopBar({
   }, []);
 
   return (
-    <div className={`topbar${scrolled ? " is-scrolled" : ""}`}>
+    <div ref={barRef} className={`topbar${scrolled ? " is-scrolled" : ""}`}>
       <Link to="/">
         <h1>{resolvedTitle}</h1>
       </Link>

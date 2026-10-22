@@ -28,8 +28,9 @@
   --focus-ring: 0 0 0 3px rgba(47, 106, 85, 0.16);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  /* floating top bar: its gap from the viewport edge, its single-row height,
-     and the total band it occupies (what sticky rails must clear) */
+  /* floating top bar: its gap from the viewport edge, its height (a one-row
+     default; TopBar overwrites it with the measured height), and the total
+     band it occupies (what sticky rails must clear) */
   --topbar-gap: 12px;
   --topbar-h: 50px;
   --topbar-clear: calc(var(--topbar-h) + var(--topbar-gap) * 2);
