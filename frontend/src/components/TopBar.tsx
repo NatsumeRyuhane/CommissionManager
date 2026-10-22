@@ -42,8 +42,17 @@ export function TopBar({ children, siteTitle }: { children?: ReactNode; siteTitl
     };
   }, [siteTitle]);
 
+  // shadow the sticky bar only once content has scrolled beneath it
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   return (
-    <div className="topbar">
+    <div className={`topbar${scrolled ? " is-scrolled" : ""}`}>
       <Link to="/">
         <h1>{resolvedTitle}</h1>
       </Link>
