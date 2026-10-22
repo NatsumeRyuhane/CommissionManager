@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 
 import type { CommissionListItem } from "../api/types";
@@ -28,8 +28,48 @@ function useViewportColumns(max: number) {
  *  a real, varied waterfall instead of a grid of identical squares. */
 const SKELETON_RATIOS = [0.8, 1, 1.3, 0.7, 1.1, 0.9, 1.2, 0.75];
 
-/** Distinct entrance-delay steps tiles cycle through (see .fa-tile in CSS). */
-const STAGGER_STEPS = 12;
+/** Most entrance-delay steps given to tiles that scroll into view together. */
+const REVEAL_STAGGER_CAP = 8;
+
+/** Reveal each `.fa-tile` in the grid the first time it scrolls into view by
+ *  setting `data-inview` (CSS plays the entrance). Tiles entering in the same
+ *  observer batch get a small top-to-bottom, left-to-right stagger. The
+ *  attribute is written to the DOM directly rather than through props, so a
+ *  re-render can never strip it and hide a tile that was already revealed. */
+function useRevealOnView(gridRef: RefObject<HTMLDivElement>) {
+  const observer = useRef<IntersectionObserver | null>(null);
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) =>
+              a.boundingClientRect.top - b.boundingClientRect.top ||
+              a.boundingClientRect.left - b.boundingClientRect.left,
+          )
+          .forEach((entry, i) => {
+            const el = entry.target as HTMLElement;
+            el.style.setProperty("--stagger", String(Math.min(i, REVEAL_STAGGER_CAP)));
+            el.dataset.inview = "";
+            io.unobserve(el);
+          });
+      },
+      // wait until a tile is a little way into the viewport so the entrance
+      // is actually seen rather than playing against the bottom edge
+      { rootMargin: "0px 0px -32px 0px" },
+    );
+    observer.current = io;
+    return () => io.disconnect();
+  }, []);
+  // after every render, watch any tiles that haven't been revealed yet (new
+  // pages, skeletons, or tiles remounted into a different column)
+  useEffect(() => {
+    gridRef.current
+      ?.querySelectorAll<HTMLElement>(".fa-tile:not([data-inview])")
+      .forEach((el) => observer.current?.observe(el));
+  });
+}
 
 /** FurAffinity-style column layout: items flow into N height-balanced columns,
  *  preserving left-to-right, top-to-bottom order within the balancing.
@@ -49,21 +89,20 @@ export function FaGallery({
   refreshing?: boolean;
 }) {
   const columns = useViewportColumns(maxColumns);
-  const cols: {
-    h: number;
-    items: { item: CommissionListItem; stagger: number }[];
-    skeletons: number[];
-  }[] = Array.from({ length: columns }, () => ({ h: 0, items: [], skeletons: [] }));
-  items.forEach((it, i) => {
+  const gridRef = useRef<HTMLDivElement>(null);
+  useRevealOnView(gridRef);
+  const cols: { h: number; items: CommissionListItem[]; skeletons: number[] }[] = Array.from(
+    { length: columns },
+    () => ({ h: 0, items: [], skeletons: [] })
+  );
+  for (const it of items) {
     const target = cols.reduce((a, b) => (a.h <= b.h ? a : b));
     // coverless tiles render a square placeholder, so weigh them as 1:1
     const ratio =
       it.cover?.width && it.cover?.height ? it.cover.width / it.cover.height : 1;
-    // entrance delay step: cycles so each freshly loaded page ripples in
-    // without the tail of a long page waiting noticeably
-    target.items.push({ item: it, stagger: i % STAGGER_STEPS });
+    target.items.push(it);
     target.h += 1 / ratio + 0.1;
-  });
+  }
   // continue the same shortest-column balancing for the placeholders so they
   // pick up where the real tiles left off
   for (let i = 0; i < skeletonCount; i++) {
@@ -75,13 +114,14 @@ export function FaGallery({
 
   return (
     <div
+      ref={gridRef}
       className={`fa-grid${refreshing ? " is-refreshing" : ""}`}
       style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
       aria-busy={skeletonCount > 0 || refreshing || undefined}
     >
       {cols.map((col, i) => (
         <div className="fa-col" key={i}>
-          {col.items.map(({ item: it, stagger }) => {
+          {col.items.map((it) => {
             const dims =
               it.cover?.width && it.cover?.height
                 ? `${it.cover.width}×${it.cover.height}`
@@ -97,9 +137,7 @@ export function FaGallery({
                 to={`/commissions/${it.id}`}
                 className={`fa-tile${ratingClass}${privateClass}`}
                 key={it.id}
-                title={privateClass ? "Not publicly visible" : undefined}
-                style={{ "--stagger": stagger } as React.CSSProperties}
-              >
+                title={privateClass ? "Not publicly visible" : undefined}              >
                 <Cover
                   cover={it.cover}
                   ratio={it.cover ? undefined : 1}
