@@ -60,6 +60,10 @@
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
 - [x] Focal-point reticle editor on uploaded images (Phase 2)
 - [x] Mobile layouts (Phase 2)
+- [x] Interaction polish: covers fade in once painted, gallery tiles ripple in, stale
+  results dim while filters refetch, filtered "no matches" empty state with reset,
+  frosted sticky top bar with a scroll shadow, eased hover states, consistent
+  keyboard focus rings, softer field focus
 
 ### Deploy
 - [x] `deploy/docker-compose.dev.yml` (Postgres for local dev)
