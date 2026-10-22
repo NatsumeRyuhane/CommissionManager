@@ -100,8 +100,30 @@ a { color: inherit; text-decoration: none; }
 
 /* ---- app shell ---- */
 .app {
+  /* flow-root keeps the floating top bar's top margin inside the app; it
+     would otherwise collapse through, shifting the app down and exposing the
+     darker body background as a strip above the bar */
+  display: flow-root;
   min-height: 100vh;
   background: var(--paper);
+}
+/* Content scrolling up would otherwise show hard-edged in the gap above
+   the floating top bar and beside it. This band, just under the bar, is
+   solid paper across the gap and fades out down the bar's height, so
+   content dissolves before reaching the viewport edge. */
+.app::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--topbar-gap) + var(--topbar-h));
+  z-index: 19;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--paper) var(--topbar-gap),
+    rgba(250, 249, 246, 0)
+  );
 }
 /* The top bar is a card floating over the page rather than a full-bleed
    strip. Its shell outdents past the content gutter by --card-overhang while
