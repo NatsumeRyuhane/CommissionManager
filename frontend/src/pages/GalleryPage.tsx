@@ -348,12 +348,10 @@ export function GalleryPage() {
 
   return (
     <div className="app">
-      <TopBar>
-        <span className="mono-sm muted">{total} works</span>
-        <Link to="/characters" className="btn sm">
-          <Users />
-          Characters
-        </Link>
+      {/* tools in order of use: rating gate, sort, search & filter; the
+          rarely used Characters link comes last and collapses to its icon
+          first when the bar is cramped */}
+      <TopBar meta={<span className="mono-sm muted">{total} works</span>}>
         <div
           className="rating-gate"
           role="group"
@@ -372,6 +370,16 @@ export function GalleryPage() {
             </button>
           ))}
         </div>
+        <button
+          className="btn sm"
+          onClick={() => {
+            if (sort === "date") setOrder(order === "desc" ? "asc" : "desc");
+            else setSort("date");
+          }}
+        >
+          Sort: {sort}
+          {order === "desc" ? <ArrowDown /> : <ArrowUp />}
+        </button>
         <div style={{ position: "relative" }}>
           <button
             className="btn sm"
@@ -475,16 +483,6 @@ export function GalleryPage() {
             </div>
           )}
         </div>
-        <button
-          className="btn sm"
-          onClick={() => {
-            if (sort === "date") setOrder(order === "desc" ? "asc" : "desc");
-            else setSort("date");
-          }}
-        >
-          Sort: {sort}
-          {order === "desc" ? <ArrowDown /> : <ArrowUp />}
-        </button>
         {canWrite && (
           <button
             className="btn sm primary"
@@ -495,6 +493,10 @@ export function GalleryPage() {
             New
           </button>
         )}
+        <Link to="/characters" className="btn sm" aria-label="Characters">
+          <Users />
+          <span className="btn-label">Characters</span>
+        </Link>
       </TopBar>
 
       {/* First load (or a filter change that emptied the grid): fill a screen

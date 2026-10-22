@@ -582,26 +582,32 @@ export function EditPage() {
             {title.trim() || "Untitled Commission"}
           </Crumb>
         }
+        // status (mode, pending uploads, save state) sits with the trail in
+        // the bar's context zone; only actions go in the tools
+        meta={
+          <>
+            <span className="mono-sm muted">editing</span>
+            {hasPendingUploads && (
+              <span
+                className="mono-sm muted edit-pending-uploads-hint"
+                role="status"
+                title={
+                  pendingUploads.failed > 0
+                    ? "Retry or dismiss the failed upload(s) before leaving — Done navigates away and the upload state would be lost."
+                    : "Wait for uploads to finish — Done navigates away and the upload state would be lost."
+                }
+              >
+                {pendingUploadsHint(pendingUploads)}
+              </span>
+            )}
+            {!initialLoading && <SaveStatusIndicator status={saveStatus} error={saveError} />}
+          </>
+        }
       >
-        <span className="mono-sm muted">editing</span>
-        {hasPendingUploads && (
-          <span
-            className="mono-sm muted edit-pending-uploads-hint"
-            role="status"
-            title={
-              pendingUploads.failed > 0
-                ? "Retry or dismiss the failed upload(s) before leaving — Done navigates away and the upload state would be lost."
-                : "Wait for uploads to finish — Done navigates away and the upload state would be lost."
-            }
-          >
-            {pendingUploadsHint(pendingUploads)}
-          </span>
-        )}
         {/* Admin actions that lived on the detail topbar before admins were
             redirected straight to /edit — restored here so they remain
-            reachable. Delete is danger-styled and sits before the passive
-            save-status indicator and the Done button to avoid being mistaken
-            for them. */}
+            reachable. Delete is danger-styled and sits before the Done
+            button to avoid being mistaken for it. */}
         <CopyJsonButton id={commissionId} />
         <a className="btn sm" href={api.filesExportUrl(commissionId)} download>
           <Download />
@@ -616,7 +622,6 @@ export function EditPage() {
           <Trash2 />
           Delete
         </button>
-        {!initialLoading && <SaveStatusIndicator status={saveStatus} error={saveError} />}
         {saveStatus === "error" && (
           <button
             type="button"

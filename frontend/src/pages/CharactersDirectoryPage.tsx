@@ -42,9 +42,10 @@ export function CharactersDirectoryPage() {
 
   return (
     <div className="app">
-      <TopBar crumbs={<Crumb>Characters</Crumb>}>
-        <span className="mono-sm muted">{pages.length} characters</span>
-      </TopBar>
+      <TopBar
+        crumbs={<Crumb>Characters</Crumb>}
+        meta={<span className="mono-sm muted">{pages.length} characters</span>}
+      />
 
       {loading && (
         <div style={{ padding: 24 }} className="mono-sm">
