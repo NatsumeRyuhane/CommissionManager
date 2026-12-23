@@ -152,12 +152,14 @@ async def upload_file(
     db.add(file)
     db.commit()
     db.refresh(file)
+    context = crud.load_visibility_context(db)
     if is_image:
         # eager derivative generation keeps the read path warm for new uploads
         background.add_task(
-            images.generate_presets, obj.id, stored.checksum, stored.key, stored.bucket
+            images.generate_presets, obj.id, stored.checksum, stored.key, stored.bucket,
+            public=crud.is_public_image(file, context),
         )
-    return crud.file_out(file, None, crud.load_visibility_context(db))
+    return crud.file_out(file, None, context)
 
 
 @router.get("/uploads/{upload_id}/progress", response_model=UploadProgressOut)
@@ -179,7 +181,7 @@ def get_upload_progress(
 
 
 # ---------------------------------------------------------------- direct uploads
-# Browser-direct upload flow: client requests a session, PUTs bytes straight to
+# Direct upload flow: client requests a session, PUTs bytes straight to
 # S3, then calls finalize. The proxied endpoint above stays the implementation
 # for local storage and for S3 when the admin toggle is off.
 
@@ -200,21 +202,24 @@ def _require_direct_upload_supported() -> None:
         )
 
 
+def _upload_owner(principal: Principal) -> int | None:
+    """NULL is reserved for admins and sessions created before key ownership."""
+    if principal.kind == "admin":
+        return None
+    if principal.kind != "api_key" or principal.api_key_id is None or not principal.can_write:
+        raise HTTPException(status_code=403, detail="A write-scoped API key is required")
+    return principal.api_key_id
+
+
 def _load_session_for_edit(
     db: Session, session_id: str, principal: Principal
 ) -> UploadSession:
-    """Load the session, enforce edit access via its node's commission, and 404
-    when the session doesn't exist or the principal can't reach it."""
+    """Return the same 404 for missing sessions and other callers' sessions."""
+    owner = _upload_owner(principal)
     session = db.get(UploadSession, session_id)
-    if session is None:
+    if session is None or (owner is not None and session.api_key_id != owner):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Upload session not found"
-        )
-    # require_edit already gates this, but principal-scoped checks remain so
-    # multi-tenant deployments can extend the rule later without losing the gate.
-    if not principal.can_write:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Edit access required"
         )
     return session
 
@@ -262,13 +267,7 @@ def create_upload_session(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Direct uploads are not enabled on this site.",
         )
-    # API-key callers run server-side where direct upload isn't useful — keep
-    # them on the proxied endpoint.
-    if principal.kind != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Direct uploads require an admin session; API keys must use the proxied endpoint.",
-        )
+    owner = _upload_owner(principal)
 
     node = db.scalar(select(CommissionNode).where(CommissionNode.id == node_id))
     if node is None:
@@ -294,6 +293,7 @@ def create_upload_session(
     bucket = getattr(storage, "bucket", None)
     session = UploadSession(
         id=uuid4().hex,
+        api_key_id=owner,
         node_id=node_id,
         storage_backend=StorageBackend(storage.backend_name),
         storage_bucket=bucket,
@@ -490,9 +490,11 @@ def finalize_upload_session(
     db.commit()
     db.refresh(file)
 
+    context = crud.load_visibility_context(db)
     if is_image:
         background.add_task(
-            images.generate_presets, obj.id, obj.checksum, obj.key, obj.bucket
+            images.generate_presets, obj.id, obj.checksum, obj.key, obj.bucket,
+            public=crud.is_public_image(file, context),
         )
 
     cover_id = (
@@ -500,7 +502,7 @@ def finalize_upload_session(
         if file.node.commission.meta
         else None
     )
-    return crud.file_out(file, cover_id, crud.load_visibility_context(db))
+    return crud.file_out(file, cover_id, context)
 
 
 @router.get(
@@ -512,29 +514,19 @@ def list_node_upload_sessions(
     db: Session = Depends(get_db),
     principal: Principal = Depends(require_edit),
 ):
-    """List pending upload sessions for a node so agents can coordinate around
-    in-flight uploads. Admin-only (matches the create-session gate); finalized
-    sessions are excluded — once a CommissionFile exists, the file APIs are
-    the right surface for further work."""
-    if principal.kind != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Upload session listing requires an admin session.",
-        )
+    """List pending uploads for the calling key, or all pending uploads for admins."""
+    owner = _upload_owner(principal)
     if db.get(CommissionNode, node_id) is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Node not found"
         )
-    sessions = list(
-        db.scalars(
-            select(UploadSession)
-            .where(
-                UploadSession.node_id == node_id,
-                UploadSession.finalized_at.is_(None),
-            )
-            .order_by(UploadSession.created_at)
-        )
+    query = select(UploadSession).where(
+        UploadSession.node_id == node_id,
+        UploadSession.finalized_at.is_(None),
     )
+    if owner is not None:
+        query = query.where(UploadSession.api_key_id == owner)
+    sessions = db.scalars(query.order_by(UploadSession.created_at))
     return [_session_status_out(s) for s in sessions]
 
 
@@ -547,14 +539,7 @@ def get_upload_session_status(
     db: Session = Depends(get_db),
     principal: Principal = Depends(require_edit),
 ):
-    """Single-session status for an agent that already holds a session id —
-    e.g., one it created itself and now wants to confirm finalized or expired.
-    Admin-only to match the listing and create-session gates."""
-    if principal.kind != "admin":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Upload session status requires an admin session.",
-        )
+    """Check a pending or finalized upload as its creator or an admin."""
     session = _load_session_for_edit(db, session_id, principal)
     return _session_status_out(session)
 
@@ -589,15 +574,7 @@ def _visible_file_or_404(
     if file is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     visibility_context = crud.load_visibility_context(db)
-    commission = file.node.commission
-    # raw-file privacy: non-image files (PSD sources etc.) are never served to
-    # the public regardless of visibility settings; admins can always fetch them
-    public_file = (
-        file.is_image
-        and crud.effective_commission_visibility(commission, visibility_context)
-        == crud.Visibility.public
-        and crud.effective_file_visibility(file, visibility_context) == crud.Visibility.public
-    )
+    public_file = crud.is_public_image(file, visibility_context)
     if not public_file and (principal is None or not principal.can_write):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     return file, public_file
@@ -758,7 +735,8 @@ def get_image(
                 headers=headers,
             )
     background.add_task(
-        images.generate, storage, obj.key, obj.bucket, obj.id, obj.checksum, size, format
+        images.generate, storage, obj.key, obj.bucket, obj.id, obj.checksum, size, format,
+        public=public,
     )
     return JSONResponse(
         status_code=status.HTTP_202_ACCEPTED,

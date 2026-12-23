@@ -140,6 +140,7 @@ def s3_storage(monkeypatch: pytest.MonkeyPatch) -> S3Storage:
     )
     monkeypatch.setattr("app.api.v1.routers.files.get_storage", lambda: storage)
     monkeypatch.setattr("app.images.get_storage", lambda: storage)
+    monkeypatch.setattr("app.api.v1.crud.get_storage", lambda: storage)
     return storage
 
 
@@ -213,3 +214,77 @@ def test_image_redirect_opt_out_streams_bytes(admin_client: TestClient, s3_stora
     res = admin_client.get(f"/api/v1/files/{file['id']}/image?size=thumb&redirect=0")
     assert res.status_code == 200
     assert res.headers["content-type"] == "image/webp"
+
+
+def test_gallery_cdn_covers_skip_storage_probes_and_retain_api_fallback(
+    admin_client: TestClient, s3_storage: S3Storage, monkeypatch: pytest.MonkeyPatch
+):
+    file = _setup(admin_client)
+
+    def unexpected_probe(*args, **kwargs):
+        pytest.fail("Gallery serialization should not probe object storage")
+
+    monkeypatch.setattr(s3_storage, "exists", unexpected_probe)
+    admin_client.post("/api/v1/auth/logout")
+    cover = admin_client.get("/api/v1/commissions").json()[0]["cover"]
+    assert set(cover["cdn_image_urls"]) == {"thumb", "small", "medium", "large"}
+    for preset, url in cover["cdn_image_urls"].items():
+        assert url.startswith("https://cdn.example.com/derivatives/")
+        assert url.endswith(f"/{preset}.webp")
+        assert cover["image_urls"][preset] == f"/api/v1/files/{file['id']}/image?size={preset}"
+    s3_storage.cdn_base_url = None
+    assert admin_client.get("/api/v1/commissions").json()[0]["cover"]["cdn_image_urls"] is None
+
+
+@pytest.mark.parametrize("hide", ["commission", "file"])
+def test_private_covers_never_expose_cdn_urls(
+    admin_client: TestClient, s3_storage: S3Storage, hide: str
+):
+    file = _setup(admin_client)
+    path = f"/api/v1/commissions/{file['commission_id']}"
+    if hide == "commission":
+        res = admin_client.patch(path, json={"visibility_override": "private"})
+    else:
+        res = admin_client.patch(path + "/visibility", json={"files": {file["id"]: "private"}})
+    assert res.status_code == 200
+    cover = admin_client.get(path).json()["cover"]
+    assert cover["cdn_image_urls"] is None
+    assert cover["image_urls"]["thumb"].startswith("/api/v1/files/")
+
+
+def test_public_cdn_preview_lifetime_on_upload_and_rebuild(
+    admin_client: TestClient, s3_storage: S3Storage
+):
+    file = _setup(admin_client)
+    headers = s3_storage.client.cache_controls
+    assert len(headers) == 4
+    assert all(key.startswith("derivatives/") and key.endswith(".webp") for _, key in headers)
+    assert set(headers.values()) == {"public, max-age=2592000"}
+
+    thumb = next(key for _, key in headers if key.endswith("/thumb.webp"))
+    s3_storage.delete(thumb)
+    s3_storage.public_preview_ttl = 86400
+    url = f"/api/v1/files/{file['id']}/image?size=thumb"
+    assert admin_client.get(url).status_code == 202
+    assert headers[(s3_storage.bucket, thumb)] == "public, max-age=86400"
+    assert admin_client.get(url + "&format=png").status_code == 202
+    assert len(headers) == 4
+
+
+@pytest.mark.parametrize("mode", ["private", "signed-only"])
+def test_signed_previews_do_not_get_public_cache_headers(
+    admin_client: TestClient, s3_storage: S3Storage, mode: str
+):
+    if mode == "signed-only":
+        s3_storage.cdn_base_url = None
+    created = admin_client.post("/api/v1/commissions", json={
+        "visibility_override": "private" if mode == "private" else "public",
+        "node_names": ["Delivered"],
+    }).json()
+    node = next(n for n in created["nodes"] if not n["is_detached"])
+    response = admin_client.post(
+        f"/api/v1/nodes/{node['id']}/files", files={"upload": ("art.png", _png(), "image/png")}
+    )
+    assert response.status_code == 201
+    assert len(s3_storage.client.objects) == 5
+    assert not s3_storage.client.cache_controls

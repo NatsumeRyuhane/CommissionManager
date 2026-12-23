@@ -19,6 +19,7 @@ class Principal:
     kind: str  # "admin" | "api_key"
     scopes: set[str]
     label: str
+    api_key_id: int | None = None
 
     @property
     def can_write(self) -> bool:
@@ -46,7 +47,9 @@ def get_principal(request: Request, db: Session = Depends(get_db)) -> Principal 
         if row and row.revoked_at is None and hash_api_key(token) == row.key_hash:
             row.last_used_at = datetime.now(timezone.utc)
             db.commit()
-            return Principal(kind="api_key", scopes=set(row.scopes.split()), label=row.name)
+            return Principal(
+                kind="api_key", scopes=set(row.scopes.split()), label=row.name, api_key_id=row.id
+            )
         return None
 
     payload = decode_access_token(token)

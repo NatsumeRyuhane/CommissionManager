@@ -78,6 +78,8 @@ def generate(
     token: str | None,
     preset: str,
     fmt: str,
+    *,
+    public: bool,
 ) -> None:
     """Generate one derivative into the cache; a failure only logs (it's a cache)."""
     key = derivative_key(storage_object_id, token, preset, fmt)
@@ -87,7 +89,11 @@ def generate(
         _inflight.add(key)
     try:
         data = storage.read(source_key, bucket=source_bucket)
-        storage.save(key, render(data, preset, fmt))
+        preview = render(data, preset, fmt)
+        if public and fmt == DEFAULT_FORMAT:
+            storage.save_public_preview(key, preview)
+        else:
+            storage.save(key, preview)
     except Exception:
         logger.exception("derivative generation failed for %s", key)
     finally:
@@ -96,12 +102,16 @@ def generate(
 
 
 def generate_presets(
-    storage_object_id: int, token: str | None, source_key: str, source_bucket: str | None
+    storage_object_id: int, token: str | None, source_key: str, source_bucket: str | None,
+    *, public: bool,
 ) -> None:
     """Eagerly build every preset in the default format (upload background task)."""
     storage = get_storage()
     for preset in PRESETS:
-        generate(storage, source_key, source_bucket, storage_object_id, token, preset, DEFAULT_FORMAT)
+        generate(
+            storage, source_key, source_bucket, storage_object_id, token, preset, DEFAULT_FORMAT,
+            public=public,
+        )
 
 
 def delete_derivatives(

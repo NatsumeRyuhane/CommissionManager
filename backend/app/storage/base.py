@@ -48,6 +48,10 @@ class StorageBackendDriver(ABC):
     @abstractmethod
     def save(self, key: str, data: bytes) -> StoredFile: ...
 
+    def save_public_preview(self, key: str, data: bytes) -> StoredFile:
+        """Drivers with cache metadata can opt in for public previews only."""
+        return self.save(key, data)
+
     @abstractmethod
     def read(self, key: str, *, bucket: str | None = None) -> bytes: ...
 

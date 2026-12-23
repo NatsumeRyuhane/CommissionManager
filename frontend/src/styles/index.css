@@ -9,6 +9,8 @@
   --mute: #9b9a97;
   --rule: #e6e3dc;
   --rule-2: #d8d4ca;
+  --rule-3: #c4bfb4; /* hovered field / control borders */
+  --surface: #fefdfb; /* a sheet resting on the paper (detail cards) */
   --cat-bg: #e7f0ed;    --cat-fg: #2f6a55;
   --tag-bg: #efeae0;    --tag-fg: #8a6a2c;
   --rate-bg: #f1e3df;   --rate-fg: #9b3b2b;
@@ -23,9 +25,26 @@
   --shadow-2: 0 1px 0 rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.06);
   --r: 6px;
   --r-lg: 10px;
+  /* soft halo for focused fields; keyboard focus on controls uses an outline */
+  --focus-ring: 0 0 0 3px rgba(47, 106, 85, 0.16);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  /* floating top bar: its gap from the viewport edge, its height (a one-row
+     default; TopBar overwrites it with the measured height), and the total
+     band it occupies (what sticky rails must clear) */
+  --topbar-gap: 12px;
+  --topbar-h: 50px;
+  --topbar-clear: calc(var(--topbar-h) + var(--topbar-gap) * 2);
+  /* page content's side gutter; the top bar card outdents past it by
+     --card-overhang so it reads as the layer above the content */
+  --gutter: 24px;
+  --card-overhang: 12px;
 }
 
 * { box-sizing: border-box; }
+
+html { scrollbar-color: var(--rule-2) transparent; }
+::selection { background: rgba(47, 106, 85, 0.18); }
 
 /* ---- motion ---- */
 @keyframes fade-up {
@@ -68,6 +87,8 @@ body {
   font-family: "Inter", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .sketch { font-family: "Caveat", cursive; font-weight: 600; }
@@ -79,35 +100,229 @@ a { color: inherit; text-decoration: none; }
 
 /* ---- app shell ---- */
 .app {
+  /* flow-root keeps the floating top bar's top margin inside the app; it
+     would otherwise collapse through, shifting the app down and exposing the
+     darker body background as a strip above the bar */
+  display: flow-root;
   min-height: 100vh;
   background: var(--paper);
 }
-.topbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 14px 28px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
-  position: sticky;
+/* Content scrolling up would otherwise show hard-edged in the gap above
+   the floating top bar and beside it. This band, just under the bar, is
+   solid paper across the gap and fades out down the bar's height, so
+   content dissolves before reaching the viewport edge. */
+.app::before {
+  content: "";
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--topbar-gap) + var(--topbar-h));
+  z-index: 19;
+  pointer-events: none;
+  background: linear-gradient(
+    var(--paper) var(--topbar-gap),
+    rgba(250, 249, 246, 0)
+  );
+}
+/* The top bar is a card floating over the page rather than a full-bleed
+   strip. Its shell outdents past the content gutter by --card-overhang while
+   its padding brings the title and actions back onto the gutter line, so the
+   card reads as a level above the content it sits on. A larger radius than
+   the tiles marks it as its own layer too. */
+.topbar {
+  display: grid;
+  align-items: center;
+  gap: 8px 14px;
+  /* a literal, not var(--topbar-h): that var is fed back from this card's own
+     measured height, so using it here would ratchet the card to its tallest
+     (wrapped) size and never let it shrink back when the viewport widens */
+  min-height: 50px;
+  margin: var(--topbar-gap) calc(var(--gutter) - var(--card-overhang)) 0;
+  /* less the 1px border, so contents land exactly on the gutter line */
+  padding: 8px calc(var(--card-overhang) - 1px);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  position: sticky;
+  top: var(--topbar-gap);
   z-index: 20;
+  box-shadow: 0 1px 2px rgba(55, 53, 47, 0.05);
+  transition: box-shadow 220ms ease, border-color 220ms ease;
+}
+/* Frosted paper behind the card so content scrolling under it stays faintly
+   visible. It lives on a pseudo-element because backdrop-filter on .topbar
+   itself would make the bar the containing block for its position: fixed
+   descendants (filter sheet + scrim, login modal) and trap them inside it. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(250, 249, 246, 0.82);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
+}
+/* nearly flat at rest; lifts once content scrolls beneath it (TopBar toggles
+   .is-scrolled). Shadows are tinted from --ink rather than neutral grey. */
+.topbar.is-scrolled {
+  border-color: var(--rule-2);
+  box-shadow: 0 1px 2px rgba(55, 53, 47, 0.06), 0 14px 32px -14px rgba(55, 53, 47, 0.3);
 }
 .topbar h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
-.topbar > a:hover h1 { color: var(--accent); }
-.topbar-divider {
+.topbar > a h1 { transition: color 140ms ease; }
+
+/* Zones: title + trail (where you are), tools (this page's actions, most
+   used first), account (the same everywhere). TopBar measures them and picks
+   one of three arrangements, each a fixed step rather than ad-hoc wrapping. */
+.topbar-title { grid-area: title; justify-self: start; }
+.topbar-trail {
+  grid-area: trail;
+  display: flex;
+  align-items: center;
+  gap: 12px; /* TRAIL_GAP in TopBar.tsx */
+  min-width: 0;
+}
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.topbar-tools-wrap {
+  grid-area: tools;
+  position: relative;
+  min-width: 0;
+}
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.topbar-account {
+  grid-area: account;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+}
+
+/* 1 + 2: everything on one row; tools sit right, ahead of the account.
+   Pages without tools drop that column (and its gap) entirely — TopBar's
+   measurement assumes exactly the columns present here. */
+.topbar.layout-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "title trail account";
+}
+.topbar.layout-row.has-tools {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "title trail tools account";
+}
+/* a hairline between page tools and account, drawn in the column gap so it
+   never changes the measured widths */
+.topbar.layout-row.has-tools .topbar-account::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
   width: 1px;
   height: 20px;
+  transform: translateY(-50%);
   background: var(--rule);
-  display: inline-block;
 }
+/* 3: tools take a row of their own beneath */
+.topbar.layout-stacked {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title trail account"
+    "tools tools tools";
+}
+/* 4: the site title gets its own line beside the account; trail below */
+.topbar.layout-title-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title account"
+    "trail trail"
+    "tools tools";
+}
+/* the trail opens its own line here, so it doesn't lead with a separator.
+   The separator is lifted out of the flow rather than removed, so TopBar can
+   still count its width — otherwise the trail would measure narrower in this
+   layout than beside the title, and the choice would flip back and forth. */
+.topbar.layout-title-line .crumb:first-child > .crumb-sep {
+  position: absolute;
+  visibility: hidden;
+}
+.topbar.layout-title-line .topbar-trail,
+.topbar.layout-title-line .topbar-meta {
+  flex-wrap: wrap;
+}
+.topbar.layout-title-line .topbar-meta {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.topbar.layout-stacked .topbar-tools,
+.topbar.layout-title-line .topbar-tools { flex-wrap: wrap; }
+
+/* Low-priority controls collapse to their icon. The label squeezes to zero
+   width (cancelling the icon gap) instead of display: none, so TopBar can
+   still read its full width when deciding whether it fits again. */
+.topbar.is-compact .btn-label {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-left: -6px; /* .btn's icon gap */
+}
+.topbar.is-compact .inline-ic > .btn-label { margin-left: -4px; } /* .inline-ic's gap */
+
+/* Breadcrumb trail inside the card: the site title is its root, so each
+   crumb leads with a separator. Only the current (last) crumb truncates. */
+.topbar-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 14px;
+}
+.crumb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.crumb-sep {
+  margin-right: 2px;
+  color: var(--rule-3);
+}
+.crumb.current { flex-shrink: 1; }
+.crumb-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.crumb-label {
+  color: var(--ink-2);
+  transition: color 120ms ease;
+}
+a.crumb-label:hover { color: var(--ink); }
+.crumb.current .crumb-label { font-weight: 600; color: var(--ink); }
+.crumb.current .crumb-label.dim { font-weight: 400; color: var(--mute); }
+.crumb-meta { flex-shrink: 0; }
+.topbar > a:hover h1 { color: var(--accent); }
 .spacer { flex: 1; }
 
 /* ---- chips ---- */
@@ -120,6 +335,8 @@ a { color: inherit; text-decoration: none; }
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease,
+              box-shadow 120ms ease, transform 100ms ease;
 }
 .chip.cat { background: var(--cat-bg); color: var(--cat-fg); }
 .chip.tag { background: var(--tag-bg); color: var(--tag-fg); }
@@ -139,6 +356,16 @@ a { color: inherit; text-decoration: none; }
 }
 .chip .x:hover { opacity: 1; }
 .chip .x svg { width: 10px; height: 10px; }
+/* linked chips and filter toggles answer the pointer with a faint inset ring */
+a.chip:hover,
+.chip-button:not(:disabled):hover .chip:not(.ghost) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent);
+}
+.chip-button:not(:disabled):hover .chip.ghost {
+  border-color: var(--rule-3);
+  color: var(--ink-2);
+}
+.chip-button:active:not(:disabled) .chip { transform: scale(0.95); }
 
 /* inline icon + text helper (breadcrumbs, meta rows, status text) */
 .inline-ic {
@@ -179,12 +406,16 @@ a { color: inherit; text-decoration: none; }
 .btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .btn.primary:hover { background: #1f1d18; }
 .btn.accent { background: var(--accent); color: white; border-color: var(--accent); }
+.btn.accent:hover { background: #275a48; }
 .btn.ghost { border-color: transparent; }
 .btn.danger { color: var(--warn); }
 .btn.danger:hover { background: rgba(182, 85, 42, 0.08); border-color: rgba(182, 85, 42, 0.4); }
 .btn.sm { height: 26px; padding: 0 8px; font-size: 12px; }
 .btn.sm svg { width: 13px; height: 13px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* a disclosure button's chevron flips with its aria-expanded state */
+.disclosure-chevron { transition: transform 200ms var(--ease-out); }
+[aria-expanded="true"] > .disclosure-chevron { transform: rotate(180deg); }
 
 /* ---- fields ---- */
 .field {
@@ -196,8 +427,10 @@ a { color: inherit; text-decoration: none; }
   font-family: inherit;
   color: var(--ink);
   width: 100%;
+  transition: border-color 120ms ease, box-shadow 160ms ease;
 }
-.field:focus { outline: 2px solid #d3e8df; border-color: var(--accent); }
+.field:hover:not(:focus):not(:disabled) { border-color: var(--rule-3); }
+.field:focus { outline: 0; border-color: var(--accent); box-shadow: var(--focus-ring); }
 .field.lg { padding: 10px 12px; font-size: 16px; }
 .label { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; display: block; }
 
@@ -229,7 +462,10 @@ a { color: inherit; text-decoration: none; }
   object-fit: cover;
   display: block;
   transform: scale(var(--focal-zoom, 1));
+  transition: opacity 260ms ease-out;
 }
+/* covers fade in over the hatch once they paint instead of popping in */
+.imgph.is-loading img { opacity: 0; }
 /* An image that hasn't painted yet: no animation, just the hatch .imgph already
    paints plus a label saying so. A waterfall of tiles all pulsing at once reads
    as noise, and the word survives being glanced at.
@@ -272,10 +508,19 @@ a { color: inherit; text-decoration: none; }
 .fa-grid {
   display: grid;
   gap: 12px;
-  padding: 16px 24px;
+  padding: 16px var(--gutter);
 }
 .fa-col { display: flex; flex-direction: column; gap: 12px; }
-.fa-grid { animation: fade-up 220ms ease-out; }
+/* stale results dim while a filter/search change refetches; the delay keeps
+   fast responses (most keystrokes) from flickering the grid */
+.fa-grid { transition: opacity 200ms ease; }
+.fa-grid.is-refreshing {
+  opacity: 0.5;
+  transition-delay: 160ms;
+}
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+}
 .fa-tile {
   position: relative;
   border-radius: var(--r);
@@ -285,6 +530,16 @@ a { color: inherit; text-decoration: none; }
   cursor: pointer;
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
+/* Tiles (skeletons included) rise in the first time they scroll into view;
+   FaGallery's observer sets data-inview and a per-batch --stagger. The
+   placeholder inside stays static — this is a one-shot entrance, not a loop.
+   backwards fill only holds the start frame through the delay, so the
+   finished animation doesn't pin transform and block the hover lift. */
+.fa-tile:not([data-inview]) { opacity: 0; }
+.fa-tile[data-inview] {
+  animation: tile-in 460ms var(--ease-out) backwards;
+  animation-delay: calc(var(--stagger, 0) * 45ms);
+}
 .fa-tile:hover {
   transform: translateY(-2px);
   border-color: var(--rule-2);
@@ -293,6 +548,11 @@ a { color: inherit; text-decoration: none; }
 .fa-tile:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+/* a quick press-in so taps register before the route changes */
+.fa-tile:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 80ms;
 }
 /* mature/adult are conveyed by the tile border instead of a rating chip */
 .fa-tile.rating-mature,
@@ -312,7 +572,7 @@ a { color: inherit; text-decoration: none; }
   background: rgba(250, 249, 246, 0.55);
 }
 .fa-tile .imgph img {
-  transition: transform 300ms ease;
+  transition: opacity 260ms ease-out, transform 300ms ease;
 }
 .fa-tile:hover .imgph img {
   /* compose the hover zoom with any focal zoom baked into the cover */
@@ -354,6 +614,24 @@ a { color: inherit; text-decoration: none; }
   box-shadow: none;
   border-color: var(--rule);
 }
+/* nothing to show: no works yet, or none match the active filters */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 72px 24px;
+  text-align: center;
+  color: var(--mute);
+  animation: fade-up 220ms ease-out;
+}
+.empty-state > svg {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.5;
+  color: var(--rule-3);
+}
+.empty-state p { margin: 0; }
 /* zero-height marker the gallery observes to auto-load before the real bottom */
 .fa-sentinel {
   height: 1px;
@@ -399,6 +677,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--mute);
   cursor: pointer;
   font-family: inherit;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 .rating-gate button + button {
   border-left: 1px solid var(--rule-2);
@@ -504,8 +783,16 @@ a { color: inherit; text-decoration: none; }
   animation: modal-pop 160ms ease-out;
 }
 
-/* ---- detail ---- */
-.page-title { padding: 36px 64px 8px; }
+/* ---- detail ----
+   The page is laid out as sheets on the paper: a summary card and a
+   lifecycle card in the main column, and an info card in a sticky rail.
+   They rest on the page (border, no shadow) on the same gutter line the top
+   bar card outdents past, so the floating bar stays the one raised layer. */
+.detail-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
 .page-title h1 {
   margin: 0;
   font-size: 36px;
@@ -520,56 +807,39 @@ a { color: inherit; text-decoration: none; }
   font-size: 13px;
 }
 
-.detail-crumb {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.detail-crumb-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 60vw;
-}
 
 .detail-layout {
-  display: flex;
-  align-items: stretch;
-  min-height: calc(100vh - 57px);
-  background: var(--paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 16px;
+  padding: 16px var(--gutter) 48px;
   animation: fade-up 220ms ease-out;
 }
-.detail-main { flex: 1; min-width: 0; }
+.detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.detail-summary { padding: 28px 32px 26px; }
 .detail-description {
-  margin: 0;
-  padding: 12px 64px 8px;
-  max-width: 760px;
+  margin: 14px 0 0;
+  max-width: 68ch;
   color: var(--ink-2);
   line-height: 1.7;
   font-size: 14px;
 }
 
+/* the info card itself sticks just below the floating top bar */
 .detail-rail {
-  width: 320px;
-  flex-shrink: 0;
-  border-left: 1px solid var(--rule);
-  background: #fbfaf6;
-}
-/* the column stretches with the page; its content stays pinned below the top bar */
-.detail-rail-inner {
   position: sticky;
-  top: 57px;
-  max-height: calc(100vh - 57px);
+  top: var(--topbar-clear);
+  max-height: calc(100vh - var(--topbar-clear) - var(--gutter));
   overflow-y: auto;
-  padding: 32px 24px;
+}
+.detail-rail-inner {
+  padding: 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -593,27 +863,16 @@ a { color: inherit; text-decoration: none; }
 }
 .detail-meta-block { display: flex; flex-direction: column; gap: 6px; }
 
-.detail-lifecycle {
-  margin-top: 24px;
-  padding: 24px 48px 48px;
-  border-top: 1px solid var(--rule);
-  animation: fade-up 260ms ease-out;
-}
+.detail-lifecycle { padding: 20px 24px 24px; }
 
 @media (max-width: 880px) {
-  .detail-layout { flex-direction: column; }
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
   .detail-rail {
-    width: 100%;
-    border-left: 0;
-    border-top: 1px solid var(--rule);
-  }
-  .detail-rail-inner {
     position: static;
     max-height: none;
   }
-  .page-title { padding: 28px 24px 8px; }
-  .detail-description { padding: 10px 24px 8px; }
-  .detail-lifecycle { padding: 20px 20px 40px; }
+  .detail-summary { padding: 24px 22px 22px; }
+  .detail-lifecycle { padding: 18px 18px 22px; }
 }
 
 .error-text { color: var(--warn); font-size: 13px; }
@@ -624,7 +883,7 @@ a { color: inherit; text-decoration: none; }
   grid-template-columns: minmax(0, 1fr) 340px;
   align-items: start;
   gap: 0;
-  min-height: calc(100vh - 57px);
+  min-height: calc(100vh - var(--topbar-clear));
   animation: fade-up 200ms ease-out;
 }
 .edit-main {
@@ -659,7 +918,7 @@ a { color: inherit; text-decoration: none; }
   flex-direction: column;
   gap: 14px;
   position: sticky;
-  top: 57px;
+  top: var(--topbar-clear);
   align-self: stretch;
 }
 .edit-field-group { display: flex; flex-direction: column; gap: 4px; }
@@ -689,7 +948,7 @@ a { color: inherit; text-decoration: none; }
 .settings-shell {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  min-height: calc(100vh - 57px);
+  min-height: calc(100vh - var(--topbar-clear));
 }
 .settings-sidebar {
   border-right: 1px solid var(--rule);
@@ -876,6 +1135,8 @@ a { color: inherit; text-decoration: none; }
   cursor: pointer;
   font: inherit;
 }
+.preset-option:hover:not(.active),
+.resolve-mode:hover:not(.active) { border-color: var(--rule-3); }
 .preset-option.active {
   border-color: var(--accent);
   background: rgba(47, 106, 85, 0.06);
@@ -973,7 +1234,7 @@ a { color: inherit; text-decoration: none; }
   background: white;
   box-shadow: 0 1px 2px rgba(15, 15, 15, 0.2);
   transform: translateX(0);
-  transition: transform 0.14s ease;
+  transition: transform 220ms var(--ease-spring);
 }
 .toggle-switch.on span {
   transform: translateX(calc(var(--toggle-w) - var(--toggle-knob) - 6px));
@@ -1586,6 +1847,8 @@ a { color: inherit; text-decoration: none; }
   padding: 0;
   cursor: pointer;
 }
+.image-viewer-thumbnails button:not(.active) { opacity: 0.6; }
+.image-viewer-thumbnails button:hover { opacity: 1; }
 .image-viewer-thumbnails button.active {
   border-color: rgba(255, 255, 255, 0.92);
 }
@@ -2328,9 +2591,9 @@ a { color: inherit; text-decoration: none; }
   outline: 1px solid var(--rule);
   outline-offset: -1px;
   aspect-ratio: 3/4;
-  transition: transform 140ms ease, outline-color 140ms ease;
+  transition: transform 140ms ease, outline-color 140ms ease, box-shadow 140ms ease;
 }
-.picker-tile:hover { transform: translateY(-1px); }
+.picker-tile:hover { transform: translateY(-1px); box-shadow: var(--shadow-1); }
 .picker-tile.selected {
   outline: 2px solid var(--accent);
   outline-offset: 0;
@@ -2382,6 +2645,73 @@ a { color: inherit; text-decoration: none; }
     grid-template-columns: 1fr;
     gap: 16px;
   }
+}
+
+/* ---- shared interaction states ----
+   Rows and controls that change background/border on hover ease into it
+   instead of snapping, and every interactive control gets a visible
+   keyboard focus ring (several only had the browser default, or none). */
+.taxonomy-picker-row,
+.alias-parent-row,
+.artist-match-row,
+.taxonomy-mgmt-row,
+.lifecycle-stage,
+.lifecycle-stage-handle,
+.lifecycle-date-button,
+.visibility-cycle,
+.settings-list-row,
+.preset-option,
+.resolve-mode,
+.bookshelf-add,
+.lifecycle-upload-dismiss,
+.bookshelf-tile .remove,
+.image-viewer-btn,
+.image-viewer-close,
+.image-viewer-nav,
+.image-viewer-thumbnails button {
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease,
+              opacity 120ms ease;
+}
+.icon-btn:focus-visible,
+.chip-button:focus-visible,
+a.chip:focus-visible,
+.settings-tab:focus-visible,
+.rating-gate button:focus-visible,
+.taxonomy-modal-tab:focus-visible,
+.taxonomy-picker-row:focus-visible,
+.alias-parent-row:focus-visible,
+.artist-match-row:focus-visible,
+.preset-option:focus-visible,
+.resolve-mode:focus-visible,
+.visibility-cycle:focus-visible,
+.toggle-switch:focus-visible,
+.picker-tile:focus-visible,
+.bookshelf-tile:focus-visible,
+.bookshelf-add:focus-visible,
+.char-directory-card:focus-visible,
+.image-viewer-nav:focus-visible,
+.image-viewer-close:focus-visible,
+.image-viewer-thumbnails button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chip-button:focus-visible { border-radius: 3px; }
+.rating-gate button:focus-visible { outline-offset: -2px; }
+
+/* thin scrollbars on in-page scrollers so they don't crowd their content */
+.popover,
+.taxonomy-picker-dropdown,
+.alias-parent-list,
+.picker-grid,
+.bookshelf-row,
+.detail-rail,
+.settings-sidebar,
+.settings-table-wrap {
+  scrollbar-width: thin;
+}
+.image-viewer-thumbnails {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
 }
 
 /* =====================================================================
@@ -2466,25 +2796,59 @@ a { color: inherit; text-decoration: none; }
 
 /* ---- phone-size chrome ---- */
 @media (max-width: 700px) {
-  .topbar { padding: 10px 14px; }
+  :root {
+    --topbar-gap: 8px;
+    --gutter: 12px;
+    --card-overhang: 6px;
+  }
+  .topbar {
+    padding: 6px calc(var(--card-overhang) - 1px);
+    border-radius: 12px;
+  }
   .topbar h1 { font-size: 18px; }
-  .topbar-divider { display: none; }
+  /* share the title's row and truncate there; actions wrap below */
+  /* tools on their own row become a one-line rail that scrolls sideways,
+     running edge to edge inside the card with a fade hinting at more. Most
+     used tools come first, so they're the ones visible without swiping.
+     (The filter popover is position: fixed here, so the rail's overflow
+     can't clip it — and the fade is an overlay on the wrapper, not a mask
+     on the rail, because a mask would clip it.) */
+  .topbar.layout-stacked .topbar-tools,
+  .topbar.layout-title-line .topbar-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: -3px calc(1px - var(--card-overhang));
+    padding: 3px 28px 3px calc(var(--card-overhang) - 1px); /* room for focus rings */
+  }
+  .topbar-tools::-webkit-scrollbar { display: none; }
+  .topbar.layout-stacked .topbar-tools-wrap::after,
+  .topbar.layout-title-line .topbar-tools-wrap::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    right: calc(1px - var(--card-overhang));
+    width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(250, 249, 246, 0), rgba(250, 249, 246, 0.95));
+  }
 
   .fa-grid {
     gap: 8px;
-    padding: 10px 12px;
+    padding: 10px var(--gutter);
   }
   .fa-col { gap: 8px; }
   /* covers stay clean on phones: no chips, captions, or badges */
   .fa-tile .label-row,
   .fa-tile .caption { display: none; }
 
-  .detail-crumb { padding: 10px 14px; }
-  .page-title { padding: 22px 16px 6px; }
+  .detail-layout { gap: 10px; padding-top: 10px; }
+  .detail-main { gap: 10px; }
   .page-title h1 { font-size: 26px; }
-  .detail-description { padding: 8px 16px 6px; }
-  .detail-rail-inner { padding: 20px 16px; }
-  .detail-lifecycle { padding: 18px 12px 36px; }
+  .detail-summary { padding: 20px 16px 18px; }
+  .detail-rail-inner { padding: 18px 16px; }
+  .detail-lifecycle { padding: 16px 12px 18px; }
 
   .edit-main { padding: 18px 14px 30px; }
   .edit-rail { padding: 18px 14px 32px; }

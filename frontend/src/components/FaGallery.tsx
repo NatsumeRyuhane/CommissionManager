@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 
 import type { CommissionListItem } from "../api/types";
@@ -28,21 +28,69 @@ function useViewportColumns(max: number) {
  *  a real, varied waterfall instead of a grid of identical squares. */
 const SKELETON_RATIOS = [0.8, 1, 1.3, 0.7, 1.1, 0.9, 1.2, 0.75];
 
+/** Most entrance-delay steps given to tiles that scroll into view together. */
+const REVEAL_STAGGER_CAP = 8;
+
+/** Reveal each `.fa-tile` in the grid the first time it scrolls into view by
+ *  setting `data-inview` (CSS plays the entrance). Tiles entering in the same
+ *  observer batch get a small top-to-bottom, left-to-right stagger. The
+ *  attribute is written to the DOM directly rather than through props, so a
+ *  re-render can never strip it and hide a tile that was already revealed. */
+function useRevealOnView(gridRef: RefObject<HTMLDivElement>) {
+  const observer = useRef<IntersectionObserver | null>(null);
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries
+          .filter((entry) => entry.isIntersecting)
+          .sort(
+            (a, b) =>
+              a.boundingClientRect.top - b.boundingClientRect.top ||
+              a.boundingClientRect.left - b.boundingClientRect.left,
+          )
+          .forEach((entry, i) => {
+            const el = entry.target as HTMLElement;
+            el.style.setProperty("--stagger", String(Math.min(i, REVEAL_STAGGER_CAP)));
+            el.dataset.inview = "";
+            io.unobserve(el);
+          });
+      },
+      // wait until a tile is a little way into the viewport so the entrance
+      // is actually seen rather than playing against the bottom edge
+      { rootMargin: "0px 0px -32px 0px" },
+    );
+    observer.current = io;
+    return () => io.disconnect();
+  }, []);
+  // after every render, watch any tiles that haven't been revealed yet (new
+  // pages, skeletons, or tiles remounted into a different column)
+  useEffect(() => {
+    gridRef.current
+      ?.querySelectorAll<HTMLElement>(".fa-tile:not([data-inview])")
+      .forEach((el) => observer.current?.observe(el));
+  });
+}
+
 /** FurAffinity-style column layout: items flow into N height-balanced columns,
  *  preserving left-to-right, top-to-bottom order within the balancing.
  *  `columns` is an upper bound; narrow viewports drop to 3 then 2.
  *  `skeletonCount` appends that many loading placeholders after the real items,
- *  balanced into the same columns (used while the next page is loading). */
+ *  balanced into the same columns (used while the next page is loading).
+ *  `refreshing` dims the current items while a replacement result set loads. */
 export function FaGallery({
   items,
   columns: maxColumns = 4,
   skeletonCount = 0,
+  refreshing = false,
 }: {
   items: CommissionListItem[];
   columns?: number;
   skeletonCount?: number;
+  refreshing?: boolean;
 }) {
   const columns = useViewportColumns(maxColumns);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useRevealOnView(gridRef);
   const cols: { h: number; items: CommissionListItem[]; skeletons: number[] }[] = Array.from(
     { length: columns },
     () => ({ h: 0, items: [], skeletons: [] })
@@ -66,9 +114,10 @@ export function FaGallery({
 
   return (
     <div
-      className="fa-grid"
+      ref={gridRef}
+      className={`fa-grid${refreshing ? " is-refreshing" : ""}`}
       style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
-      aria-busy={skeletonCount > 0 || undefined}
+      aria-busy={skeletonCount > 0 || refreshing || undefined}
     >
       {cols.map((col, i) => (
         <div className="fa-col" key={i}>
@@ -88,8 +137,7 @@ export function FaGallery({
                 to={`/commissions/${it.id}`}
                 className={`fa-tile${ratingClass}${privateClass}`}
                 key={it.id}
-                title={privateClass ? "Not publicly visible" : undefined}
-              >
+                title={privateClass ? "Not publicly visible" : undefined}              >
                 <Cover
                   cover={it.cover}
                   ratio={it.cover ? undefined : 1}

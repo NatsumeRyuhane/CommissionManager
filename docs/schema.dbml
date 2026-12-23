@@ -144,6 +144,7 @@ Table app_settings {
 
 Table upload_sessions {
   id                  varchar(32)     [pk, note: 'opaque session identifier returned to the client']
+  api_key_id          integer         [ref: > api_keys.id, note: 'creating API key, SET NULL on deletion. NULL means admin-only']
   node_id             integer         [not null, ref: > commission_nodes.id, note: 'destination stage; FK cascades on node delete']
   storage_backend     storage_backend [not null]
   storage_bucket      varchar         [note: 'bucket the presign was issued against; null for local backend (which never presigns)']
@@ -161,7 +162,7 @@ Table upload_sessions {
     node_id
   }
 
-  Note: 'Pending browser-direct upload. Bytes go straight from the browser to object storage via a presigned PUT; the server creates this row, hands back the URL, and after the PUT verifies the object and creates the CommissionFile.'
+  Note: 'Pending direct upload. The browser or agent uploads bytes to storage via a presigned PUT. The server verifies the object before creating the CommissionFile.'
 }
 
 Table visibility_stage_defaults {

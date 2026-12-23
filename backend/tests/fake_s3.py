@@ -12,9 +12,16 @@ from botocore.exceptions import ClientError
 class FakeS3Client:
     def __init__(self) -> None:
         self.objects: dict[tuple[str, str], bytes] = {}
+        self.cache_controls: dict[tuple[str, str], str] = {}
         self.content_types: dict[tuple[str, str], str] = {}
 
-    def put_object(self, *, Bucket: str, Key: str, Body: bytes, ContentType: str | None = None):
+    def put_object(
+        self, *, Bucket: str, Key: str, Body: bytes,
+        ContentType: str | None = None, CacheControl: str | None = None,
+    ):
+        self.cache_controls.pop((Bucket, Key), None)
+        if CacheControl:
+            self.cache_controls[(Bucket, Key)] = CacheControl
         self.objects[(Bucket, Key)] = Body
         if ContentType:
             self.content_types[(Bucket, Key)] = ContentType
@@ -43,6 +50,7 @@ class FakeS3Client:
         }
 
     def delete_object(self, *, Bucket: str, Key: str):
+        self.cache_controls.pop((Bucket, Key), None)
         self.objects.pop((Bucket, Key), None)
         self.content_types.pop((Bucket, Key), None)
 

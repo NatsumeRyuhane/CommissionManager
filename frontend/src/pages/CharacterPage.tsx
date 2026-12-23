@@ -11,7 +11,7 @@ import type {
 import { Chip } from "../components/Chip";
 import { CommissionPickerModal } from "../components/CommissionPickerModal";
 import { Cover } from "../components/Cover";
-import { TopBar } from "../components/TopBar";
+import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 
 type SetEditState =
@@ -270,7 +270,25 @@ export function CharacterPage() {
 
   return (
     <div className="app">
-      <TopBar>
+      <TopBar
+        crumbs={
+          <>
+            <Crumb to="/characters">Characters</Crumb>
+            <Crumb
+              meta={
+                isPublicPage && (
+                  <span className="inline-ic" style={{ color: "var(--accent)" }}>
+                    <Globe size={12} />
+                    public page
+                  </span>
+                )
+              }
+            >
+              {data.character_name}
+            </Crumb>
+          </>
+        }
+      >
         {canWrite && (
           <button className="btn sm" onClick={copyShareLink}>
             {linkCopied ? <Check /> : <Link2 />}
@@ -285,20 +303,6 @@ export function CharacterPage() {
         )}
       </TopBar>
 
-      <div className="detail-crumb">
-        <Link to="/characters" className="mono-sm muted">
-          ← characters
-        </Link>
-        <span className="mono-sm muted">/</span>
-        <strong className="detail-crumb-title">{data.character_name}</strong>
-        <span className="spacer" />
-        {isPublicPage && (
-          <span className="mono-sm inline-ic" style={{ color: "var(--accent)" }}>
-            <Globe size={12} />
-            public page
-          </span>
-        )}
-      </div>
 
       <div className="char-banner" />
       <div className="char-identity">

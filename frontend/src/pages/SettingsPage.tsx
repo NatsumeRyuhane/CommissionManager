@@ -16,7 +16,7 @@ import { Chip } from "../components/Chip";
 import { ExportsPanel } from "../components/ExportsPanel";
 import { TaxonomyManagementPanel } from "../components/TaxonomyManagementPanel";
 import { ToggleSwitch } from "../components/ToggleSwitch";
-import { TopBar } from "../components/TopBar";
+import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 
 type Tab =
@@ -121,9 +121,7 @@ export function SettingsPage() {
 
   return (
     <div className="app">
-      <TopBar siteTitle={site?.site_title ?? "Commissions"}>
-        <span className="mono-sm muted">admin settings</span>
-      </TopBar>
+      <TopBar siteTitle={site?.site_title ?? "Commissions"} crumbs={<Crumb>Settings</Crumb>} />
       <div className="settings-shell">
         <aside className="settings-sidebar">
           <div className="settings-section-label">General</div>

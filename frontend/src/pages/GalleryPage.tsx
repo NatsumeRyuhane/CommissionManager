@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Loader2, Plus, Search, Users } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ImageOff,
+  Loader2,
+  Plus,
+  Search,
+  SearchX,
+  Users,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api/client";
@@ -276,6 +286,9 @@ export function GalleryPage() {
   }, [q, cats, tags, chars, artists, ratings, statuses, maxRating, sort, order, limit]);
 
   const hasMore = items.length < total;
+  // A query change resets `limit` to one page, so loading at that limit with
+  // items already on screen means they're about to be replaced, not extended.
+  const refreshing = loading && limit === PAGE_SIZE && items.length > 0;
 
   // Auto-load the next page as the sentinel nears the viewport. We only attach
   // the observer while idle (no in-flight request or error) and more pages
@@ -307,6 +320,16 @@ export function GalleryPage() {
     statuses.length +
     (q ? 1 : 0);
 
+  function resetFilters() {
+    setQ("");
+    setCats([]);
+    setTags([]);
+    setChars([]);
+    setArtists([]);
+    setRatings([]);
+    setStatuses([]);
+  }
+
   function toggle(list: string[], set: (v: string[]) => void, value: string) {
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   }
@@ -325,12 +348,10 @@ export function GalleryPage() {
 
   return (
     <div className="app">
-      <TopBar>
-        <span className="mono-sm muted">{total} works</span>
-        <Link to="/characters" className="btn sm">
-          <Users />
-          Characters
-        </Link>
+      {/* tools in order of use: rating gate, sort, search & filter; the
+          rarely used Characters link comes last and collapses to its icon
+          first when the bar is cramped */}
+      <TopBar meta={<span className="mono-sm muted">{total} works</span>}>
         <div
           className="rating-gate"
           role="group"
@@ -349,6 +370,16 @@ export function GalleryPage() {
             </button>
           ))}
         </div>
+        <button
+          className="btn sm"
+          onClick={() => {
+            if (sort === "date") setOrder(order === "desc" ? "asc" : "desc");
+            else setSort("date");
+          }}
+        >
+          Sort: {sort}
+          {order === "desc" ? <ArrowDown /> : <ArrowUp />}
+        </button>
         <div style={{ position: "relative" }}>
           <button
             className="btn sm"
@@ -362,7 +393,7 @@ export function GalleryPage() {
                 {activeCount}
               </span>
             )}
-            {filterOpen ? <ChevronUp /> : <ChevronDown />}
+            <ChevronDown className="disclosure-chevron" />
           </button>
           {filterOpen && <div className="popover-scrim" onClick={() => setFilterOpen(false)} />}
           {filterOpen && (
@@ -444,18 +475,7 @@ export function GalleryPage() {
                 ))}
               </div>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <button
-                  className="btn sm ghost"
-                  onClick={() => {
-                    setQ("");
-                    setCats([]);
-                    setTags([]);
-                    setChars([]);
-                    setArtists([]);
-                    setRatings([]);
-                    setStatuses([]);
-                  }}
-                >
+                <button className="btn sm ghost" onClick={resetFilters}>
                   Reset all
                 </button>
                 <span className="mono-sm">{total} results</span>
@@ -463,16 +483,6 @@ export function GalleryPage() {
             </div>
           )}
         </div>
-        <button
-          className="btn sm"
-          onClick={() => {
-            if (sort === "date") setOrder(order === "desc" ? "asc" : "desc");
-            else setSort("date");
-          }}
-        >
-          Sort: {sort}
-          {order === "desc" ? <ArrowDown /> : <ArrowUp />}
-        </button>
         {canWrite && (
           <button
             className="btn sm primary"
@@ -483,6 +493,10 @@ export function GalleryPage() {
             New
           </button>
         )}
+        <Link to="/characters" className="btn sm" aria-label="Characters">
+          <Users />
+          <span className="btn-label">Characters</span>
+        </Link>
       </TopBar>
 
       {/* First load (or a filter change that emptied the grid): fill a screen
@@ -492,9 +506,24 @@ export function GalleryPage() {
       )}
       {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
       {!loading && !error && items.length === 0 && (
-        <div style={{ padding: 48, textAlign: "center" }} className="muted">
-          No commissions yet.
-          {canWrite && " Click “+ New” to add one."}
+        <div className="empty-state">
+          {activeCount > 0 ? (
+            <>
+              <SearchX />
+              <p>Nothing matches these filters.</p>
+              <button className="btn sm" onClick={resetFilters}>
+                Reset filters
+              </button>
+            </>
+          ) : (
+            <>
+              <ImageOff />
+              <p>
+                No commissions yet.
+                {canWrite && " Click “+ New” to add one."}
+              </p>
+            </>
+          )}
         </div>
       )}
       {items.length > 0 && (
@@ -504,8 +533,9 @@ export function GalleryPage() {
           // while a "load more" is in flight, tail the grid with placeholders for
           // the page being fetched (clamped to however many actually remain)
           skeletonCount={
-            loading && hasMore ? Math.min(PAGE_SIZE, total - items.length) : 0
+            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - items.length) : 0
           }
+          refreshing={refreshing}
         />
       )}
       {/* drives auto-load; sized to nothing, positioned at the list's end */}

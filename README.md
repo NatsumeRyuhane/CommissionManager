@@ -34,6 +34,51 @@ silently falling back to insecure dev values. The full set of variables is docum
 
 ---
 
+## Agent uploads
+
+Create a dedicated write key in **Settings → API keys** on the running site.
+In a local terminal, replace the example origin and paste the key at the hidden prompt.
+
+```sh
+uv run --project backend python backend/agent.py configure https://gallery.example
+uv run --project backend python backend/agent.py status
+uv run --project backend python backend/agent.py search --categories __none__
+uv run --project backend python backend/agent.py duplicates ~/Desktop/1
+```
+
+The client verifies the key before saving it with the site origin in
+`~/.config/commission-manager/agent.json` in plaintext. On POSIX systems,
+the client creates the file with mode `0600` and rejects group or other access.
+On Windows, restrict the folder and file to your account using the Security
+tab in Properties. The client does not check Windows access control lists.
+Alternatively, supply both `CMGR_AGENT_URL` and `CMGR_AGENT_KEY` through your environment.
+Revoke the key in Settings when finished. Write keys have broad edit access.
+
+`duplicates` reads the database export in memory and checks local files and
+folders recursively. It skips hidden entries and symlinks within folders.
+`duplicate_of` points to the first identical local file. `gallery` lists
+size and checksum matches by commission, stage and file ID. Treat single-PUT
+ETag matches as candidates. Resized copies, different encodings and missing
+or multipart checksums need visual review. The command never uploads or deletes.
+
+See the [upload workflow](.agents/skills/commission-manager/SKILL.md) for batch
+uploads and categorization. Writes default to previews. Run
+`upload COMMISSION_ID NODE_ID FILE [FILE ...]` to check the destination
+and transport, then append `--apply` to upload.
+
+With S3 or R2 and **Settings → Storage → Direct uploads** enabled, the CLI
+streams each file to a short-lived signed PUT URL. Only the gallery receives
+the API key. The gallery checks the stored size before registering the file.
+Local storage, disabled direct uploads and older servers use the bundled
+nginx proxy, which limits requests to 100 MiB. A failed direct transfer
+stops the batch without resending the file through the proxy.
+
+Run the included Alembic migration before starting the updated API.
+Write keys can see and manage their own upload sessions. Admins can manage
+all sessions, including those created before the migration. Revoking a key
+blocks further API calls. An already issued signed URL can still be used
+until it expires.
+
 ## Quick start (managed scripts)
 
 Two stdlib-only Python helpers wrap the whole workflow — no virtualenv needed, just Python 3

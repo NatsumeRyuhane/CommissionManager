@@ -22,6 +22,12 @@
 - [x] Alembic baseline migration
 - [x] Storage abstraction + local backend
 - [x] Auth: admin password/session + API-key dependency (scopes: read / write)
+- [x] Local agent CLI and shared skill for API-key setup, search, taxonomy,
+  private commission creation, metadata edits, direct S3 or proxied uploads with
+  batch preflight and per-file revalidation, and read-only duplicate checks
+  against the gallery and within a local batch
+- [x] Saved agent credentials load on Windows with filesystem ACLs and
+  retain owner-only mode checks on POSIX
 - [x] REST API v1:
   - [x] `commissions` CRUD (+ metadata, labels, characters, artists)
   - [x] `commissions/{id}/files`, `/images?visibility=`
@@ -60,6 +66,13 @@
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
 - [x] Focal-point reticle editor on uploaded images (Phase 2)
 - [x] Mobile layouts (Phase 2)
+- [x] Interaction polish: covers fade in once painted, gallery tiles rise in as they
+  scroll into view, stale results dim while filters refetch, filtered "no matches"
+  empty state with reset, top bar floats as a frosted card that outdents past the
+  content gutter, lifts on scroll and carries the breadcrumb trail, laid out in
+  context/tools/account zones that give way by usage priority, commission
+  detail page laid out as resting cards, eased hover states, consistent keyboard
+  focus rings, softer field focus
 
 ### Deploy
 - [x] `deploy/docker-compose.dev.yml` (Postgres for local dev)
@@ -107,7 +120,8 @@
   - Still to do: drag-to-reorder of sets and tiles from the UI (backend endpoints exist),
     typeahead/picker `has_page` marker.
 - [x] Artist management: multi-platform handles, paste-to-match, no-match resolve dialog
-- [x] Mobile views for every section: responsive gallery columns, wrapping topbar,
+- [x] Mobile views for every section: responsive gallery columns, wrapping topbar
+  with space for simultaneous upload and save errors,
   bottom-sheet filter popover, horizontal settings tabs, stacked rails/grids, clamped
   modals, iOS-safe field sizing, coarse-pointer touch targets
 - [x] UI polish pass: uniform button heights (`<a>`/`<button>` parity), lucide icons in
@@ -132,6 +146,11 @@
     touch `/raw`
   - Deleting a file/commission removes its derivatives; commission delete also stops
     leaking original bytes + `storage_objects` rows; export zip stays originals-only
+- [x] New public WebP previews on CDN-backed S3 get a configurable 30-day
+  cache lifetime. Signed URL lifetimes remain unchanged.
+- [x] Public gallery covers can load all responsive WebP sizes directly from the
+  CDN. Missing objects fall back to the API for regeneration and streaming.
+  Private covers retain the visibility-checked API path.
 - [x] CDN-backed file delivery (issue #20, Option 2 — object storage + CDN)
   - `S3Storage` driver (S3-compatible: Cloudflare R2 / AWS S3 / MinIO) behind the existing
     storage abstraction; selected via `CMGR_STORAGE_BACKEND=s3` + `CMGR_STORAGE_S3_*` /
@@ -200,7 +219,7 @@
   - Search & filter popover gains Tags, Characters, and Artists chip groups
 - [x] Live-togglable direct-to-S3 uploads (issue #26)
   - `app_settings.allow_direct_upload` (Settings → Storage toggle, default off);
-    when on and the configured backend is `s3`, browsers `PUT` file bytes straight
+    when on and the configured backend is `s3`, browsers and write keys `PUT` file bytes straight
     to the bucket via a short-lived presigned URL (15-min TTL by default,
     `CMGR_STORAGE_UPLOAD_URL_TTL`) instead of routing them through the app
   - `POST /nodes/{id}/uploads` mints the session + presigned PUT;
@@ -232,8 +251,12 @@
     transport), and Save gated until every tile drains. Still locked out
     of viewer, set-cover, and file-delete because `LifecycleUploadTile` is a
     distinct component from `LifecycleFileTile`
-  - Agent-facing API: `GET /nodes/{id}/uploads` lists pending sessions
-    (admin-only, finalized rows excluded) and `GET /uploads/{sid}` returns
+  - Write keys can discover capabilities and create direct upload sessions.
+    Listing, status, cancellation and finalization are scoped to the creating
+    key. Admins retain access to all sessions and exclusive manual cleanup.
+    The CLI integration test verifies the upload and resulting cover URL
+    with a single fake storage backend and no cloud credentials.
+    `GET /nodes/{id}/uploads` lists pending sessions and `GET /uploads/{sid}` returns
     a single session with server-derived `is_expired` / `is_finalized` so
     callers never parse timestamps. `delete_node` best-effort drops bytes
     for the node's pending sessions before the FK cascade so the keys

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { Cover as CoverType, ImagePreset } from "../api/types";
 import { DerivedImg, presetSrcSet, presetUrl } from "./DerivedImg";
@@ -17,15 +17,25 @@ export function Cover({
   size?: ImagePreset; // derivative preset for this surface; originals never load here
   sizes?: string; // when set, expose the derivative srcset and let the browser pick
 }) {
+  const [failedCdn, setFailedCdn] = useState<number | null>(null);
+  const cdn = cover && failedCdn !== cover.file_id ? cover.cdn_image_urls : null;
+  // A missing CDN object can leave a cached 404. Stream the API retry
+  // instead of redirecting straight back to the same failed URL.
+  const urls = cdn ?? (cover?.cdn_image_urls && cover.image_urls
+    ? Object.fromEntries(Object.entries(cover.image_urls).map(
+        ([preset, url]) => [preset, `${url}&redirect=0`],
+      ))
+    : cover?.image_urls);
+  const src = cover ? presetUrl(urls, size, cover.url) : undefined;
+  const srcSet = cover && sizes ? presetSrcSet(urls, cover.width, cover.height) : undefined;
   // label the placeholder until the derivative actually paints, so a slow
-  // network reads as "loading" rather than an empty hatched box
-  const [loaded, setLoaded] = useState(false);
-  const src = cover ? presetUrl(cover.image_urls, size, cover.url) : undefined;
-  const srcSet =
-    cover && sizes ? presetSrcSet(cover.image_urls, cover.width, cover.height) : undefined;
-  // re-arm the label whenever the resolved source changes: a new cover, preset
-  // or freshly generated derivative all swap the underlying <img src/srcset>
-  useEffect(() => setLoaded(false), [src, srcSet]);
+  // network reads as "loading" rather than an empty hatched box. Tracking which
+  // source loaded (rather than a boolean reset in an effect) re-arms the label
+  // whenever the src/srcset swaps, and can't race a cached image whose load
+  // event lands before a post-paint effect would have run.
+  const sourceKey = `${src ?? ""}|${srcSet ?? ""}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loaded = loadedKey === sourceKey;
 
   const ar =
     ratio ??
@@ -53,18 +63,22 @@ export function Cover({
     imgStyle.transformOrigin = objectPosition;
     (imgStyle as Record<string, string | number>)["--focal-zoom"] = zoom;
   }
+  const imageProps = {
+    src,
+    srcSet,
+    sizes: srcSet ? sizes : undefined,
+    alt: "",
+    style: imgStyle,
+    loading: "lazy" as const,
+    onLoad: () => setLoadedKey(sourceKey),
+  };
   return (
     <div className={`imgph${loaded ? "" : " is-loading"}`} style={style}>
-      <DerivedImg
-        src={src}
-        srcSet={srcSet}
-        sizes={srcSet ? sizes : undefined}
-        fallbackSrc={cover.url}
-        alt=""
-        style={imgStyle}
-        loading="lazy"
-        onLoad={() => setLoaded(true)}
-      />
+      {cdn ? (
+        <img {...imageProps} onError={() => setFailedCdn(cover.file_id)} />
+      ) : (
+        <DerivedImg {...imageProps} fallbackSrc={cover.url} />
+      )}
     </div>
   );
 }
