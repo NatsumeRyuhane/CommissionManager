@@ -178,6 +178,8 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Stage edits respect the draft fallback and preserve matching rules and notes on rename.
+    Template length validation counts Unicode code points like the API.
   - Public and Private appear side by side for global and per-stage defaults, with native
     keyboard navigation and a compact phone layout.
   - Visibility shows the effective default controls without conflicting preset cards. A sticky

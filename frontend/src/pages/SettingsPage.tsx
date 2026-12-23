@@ -329,6 +329,8 @@ interface StageRow {
   /** Client-side identity so list keys survive reorders and removals. */
   id: string;
   stage_name: string;
+  /** Name the current visibility and note were chosen for, before any rename. */
+  ruleName: string;
   visibility: Visibility;
   note: string | null;
 }
@@ -345,10 +347,19 @@ function templateRows(value: VisibilitySettings): StageRow[] {
     return {
       id: newRowId(),
       stage_name: name,
+      ruleName: name,
       visibility: match?.visibility ?? value.default_stage_visibility,
       note: match?.note ?? null,
     };
   });
+}
+
+// Resolve a rename for display and saving without copying a partial match into
+// the draft while the user is still typing (e.g. "Review" in "Review 2").
+function stageRule(value: VisibilitySettings, row: StageRow) {
+  const name = row.stage_name.trim().toLowerCase();
+  if (name === row.ruleName.toLowerCase()) return row;
+  return value.stage_defaults.find((rule) => rule.stage_name.toLowerCase() === name) ?? row;
 }
 
 function visibilityChanges(
@@ -373,13 +384,17 @@ function visibilityChanges(
     }
   }
   if (!rows) return patch;
-  const original = templateRows(saved);
+  const original = templateRows(value);
   if (rows.length === original.length && rows.every((row, i) =>
-    row.stage_name === original[i].stage_name && row.visibility === original[i].visibility
+    row.stage_name === original[i].stage_name &&
+    stageRule(value, row).visibility === original[i].visibility
   )) return patch;
 
   const stages = rows
-    .map((row) => ({ ...row, stage_name: row.stage_name.trim() }))
+    .map((row) => {
+      const { visibility, note } = stageRule(value, row);
+      return { stage_name: row.stage_name.trim(), visibility, note };
+    })
     .filter((row) => row.stage_name);
   const names = stages.map((row) => row.stage_name);
   // The API also returns named rules outside the creation template. Preserve
@@ -615,7 +630,7 @@ function VisibilityPanel({
     ? "Name the empty stage or remove it."
     : new Set(names.map((name) => name.toLowerCase())).size !== names.length
       ? "Stage names must be unique."
-      : names.join(", ").length > 500
+      : Array.from(names.join(", ")).length > 500
         ? "Stage names together must fit in 500 characters."
         : null;
 
@@ -634,6 +649,7 @@ function VisibilityPanel({
       {
         id: newRowId(),
         stage_name: name,
+        ruleName: name,
         visibility: existing?.visibility ?? value.default_stage_visibility,
         note: existing?.note ?? null,
       },
@@ -764,8 +780,12 @@ function VisibilityPanel({
                 />
                 <VisibilityChoice
                   label={`Visibility for ${row.stage_name || "stage " + (index + 1)}`}
-                  value={row.visibility}
-                  onChange={(visibility) => setRow(index, { visibility })}
+                  value={stageRule(value, row).visibility}
+                  onChange={(visibility) => setRow(index, {
+                    ruleName: row.stage_name.trim(),
+                    visibility,
+                    note: stageRule(value, row).note ?? null,
+                  })}
                 />
                 <button
                   className="btn sm danger"
