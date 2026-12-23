@@ -26,7 +26,7 @@ from app.models import (
     VisibilityPreset,
     VisibilityStageDefault,
 )
-from app.storage import StorageBackendDriver
+from app.storage import StorageBackendDriver, get_storage
 from app.schemas import (
     CommissionCreate,
     CommissionDetail,
@@ -680,7 +680,29 @@ def _cover(
         )
     if cover_file is None:
         return None
+    # Public covers may go straight to the CDN. No HEAD per tile: the UI
+    # falls back to /image if generation is pending or the cache was cleared.
+    cdn_urls = None
+    if (
+        visibility_context is not None
+        and cover_file.is_image
+        and effective_commission_visibility(commission, visibility_context) == Visibility.public
+        and effective_file_visibility(cover_file, visibility_context) == Visibility.public
+    ):
+        storage = get_storage()
+        if storage.backend_name == "s3":
+            obj = cover_file.storage_object
+            urls = {}
+            for preset in images.PRESETS:
+                key = images.derivative_key(obj.id, obj.checksum, preset, images.DEFAULT_FORMAT)
+                url = storage.public_url(key)
+                if not url:
+                    break
+                urls[preset] = url
+            else:
+                cdn_urls = urls
     return CoverOut(
+        cdn_image_urls=cdn_urls,
         file_id=cover_file.id,
         url=_file_url(cover_file.id),
         image_urls=_image_urls(cover_file.id),

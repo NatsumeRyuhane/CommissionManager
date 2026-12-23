@@ -141,6 +141,9 @@
     touch `/raw`
   - Deleting a file/commission removes its derivatives; commission delete also stops
     leaking original bytes + `storage_objects` rows; export zip stays originals-only
+- [x] Public gallery covers can load all responsive WebP sizes directly from the
+  CDN. Missing objects fall back to the API for regeneration and streaming.
+  Private covers retain the visibility-checked API path.
 - [x] CDN-backed file delivery (issue #20, Option 2 — object storage + CDN)
   - `S3Storage` driver (S3-compatible: Cloudflare R2 / AWS S3 / MinIO) behind the existing
     storage abstraction; selected via `CMGR_STORAGE_BACKEND=s3` + `CMGR_STORAGE_S3_*` /

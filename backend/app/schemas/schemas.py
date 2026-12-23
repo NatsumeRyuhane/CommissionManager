@@ -312,6 +312,8 @@ class NodeReorder(BaseModel):
 
 
 class CoverOut(BaseModel):
+    # Optional fast path. image_urls remains authoritative on a CDN miss.
+    cdn_image_urls: dict[str, str] | None = None
     file_id: int
     url: str
     # preset name -> derivative URL (/files/{id}/image?size=...)

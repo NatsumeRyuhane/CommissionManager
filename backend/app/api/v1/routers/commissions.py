@@ -10,7 +10,7 @@ from app import images
 from app.api.v1 import crud
 from app.auth.deps import Principal, get_principal, require_edit
 from app.db import get_db
-from app.models import Commission, CommissionFile, StorageObject, Visibility
+from app.models import Commission, CommissionFile, CommissionNode, StorageObject, Visibility
 from app.schemas import (
     CommissionCreate,
     CommissionDetail,
@@ -32,7 +32,10 @@ def _load_all(db: Session) -> list[Commission]:
         selectinload(Commission.labels),
         selectinload(Commission.characters),
         selectinload(Commission.artists),
-        selectinload(Commission.nodes),
+        selectinload(Commission.nodes)
+        .selectinload(CommissionNode.files)
+        .joinedload(CommissionFile.storage_object)
+        .load_only(StorageObject.checksum),
     )
     return list(db.scalars(stmt).unique())
 

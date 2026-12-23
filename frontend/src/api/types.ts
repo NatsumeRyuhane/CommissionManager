@@ -19,6 +19,7 @@ export type ImagePreset = "thumb" | "small" | "medium" | "large";
 export type ImageUrls = Partial<Record<ImagePreset, string>>;
 
 export interface Cover {
+  cdn_image_urls?: ImageUrls | null;
   file_id: number;
   url: string;
   image_urls: ImageUrls | null;

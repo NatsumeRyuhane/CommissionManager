@@ -140,6 +140,7 @@ def s3_storage(monkeypatch: pytest.MonkeyPatch) -> S3Storage:
     )
     monkeypatch.setattr("app.api.v1.routers.files.get_storage", lambda: storage)
     monkeypatch.setattr("app.images.get_storage", lambda: storage)
+    monkeypatch.setattr("app.api.v1.crud.get_storage", lambda: storage)
     return storage
 
 
@@ -213,3 +214,39 @@ def test_image_redirect_opt_out_streams_bytes(admin_client: TestClient, s3_stora
     res = admin_client.get(f"/api/v1/files/{file['id']}/image?size=thumb&redirect=0")
     assert res.status_code == 200
     assert res.headers["content-type"] == "image/webp"
+
+
+def test_gallery_cdn_covers_skip_storage_probes_and_retain_api_fallback(
+    admin_client: TestClient, s3_storage: S3Storage, monkeypatch: pytest.MonkeyPatch
+):
+    file = _setup(admin_client)
+
+    def unexpected_probe(*args, **kwargs):
+        pytest.fail("Gallery serialization should not probe object storage")
+
+    monkeypatch.setattr(s3_storage, "exists", unexpected_probe)
+    admin_client.post("/api/v1/auth/logout")
+    cover = admin_client.get("/api/v1/commissions").json()[0]["cover"]
+    assert set(cover["cdn_image_urls"]) == {"thumb", "small", "medium", "large"}
+    for preset, url in cover["cdn_image_urls"].items():
+        assert url.startswith("https://cdn.example.com/derivatives/")
+        assert url.endswith(f"/{preset}.webp")
+        assert cover["image_urls"][preset] == f"/api/v1/files/{file['id']}/image?size={preset}"
+    s3_storage.cdn_base_url = None
+    assert admin_client.get("/api/v1/commissions").json()[0]["cover"]["cdn_image_urls"] is None
+
+
+@pytest.mark.parametrize("hide", ["commission", "file"])
+def test_private_covers_never_expose_cdn_urls(
+    admin_client: TestClient, s3_storage: S3Storage, hide: str
+):
+    file = _setup(admin_client)
+    path = f"/api/v1/commissions/{file['commission_id']}"
+    if hide == "commission":
+        res = admin_client.patch(path, json={"visibility_override": "private"})
+    else:
+        res = admin_client.patch(path + "/visibility", json={"files": {file["id"]: "private"}})
+    assert res.status_code == 200
+    cover = admin_client.get(path).json()["cover"]
+    assert cover["cdn_image_urls"] is None
+    assert cover["image_urls"]["thumb"].startswith("/api/v1/files/")
