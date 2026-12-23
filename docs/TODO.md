@@ -23,7 +23,8 @@
 - [x] Storage abstraction + local backend
 - [x] Auth: admin password/session + API-key dependency (scopes: read / write)
 - [x] Local agent CLI and shared skill for API-key setup, search, taxonomy,
-  private commission creation, metadata edits, and multi-file stage uploads
+  private commission creation, metadata edits, multi-file stage uploads, and
+  read-only duplicate checks against the gallery and within a local batch
 - [x] REST API v1:
   - [x] `commissions` CRUD (+ metadata, labels, characters, artists)
   - [x] `commissions/{id}/files`, `/images?visibility=`

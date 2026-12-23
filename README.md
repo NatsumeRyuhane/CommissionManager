@@ -43,12 +43,20 @@ In a local terminal, replace the example origin and paste the key at the hidden 
 uv run --project backend python backend/agent.py configure https://gallery.example
 uv run --project backend python backend/agent.py status
 uv run --project backend python backend/agent.py search --categories __none__
+uv run --project backend python backend/agent.py duplicates ~/Desktop/1
 ```
 
 The client verifies the key before saving it with the site origin in
 `~/.config/commission-manager/agent.json` (owner-only, plaintext). Alternatively
 supply both `CMGR_AGENT_URL` and `CMGR_AGENT_KEY` through your environment.
 Revoke the key in Settings when finished. Write keys have broad edit access.
+
+`duplicates` reads the database export in memory and checks local files and
+folders recursively. It skips hidden entries and symlinks within folders.
+`duplicate_of` points to the first identical local file. `gallery` lists
+size and checksum matches by commission, stage and file ID. Treat single-PUT
+ETag matches as candidates. Resized copies, different encodings and missing
+or multipart checksums need visual review. The command never uploads or deletes.
 
 See the [upload workflow](.agents/skills/commission-manager/SKILL.md) for batch
 uploads and categorization. Writes default to previews. API keys use the

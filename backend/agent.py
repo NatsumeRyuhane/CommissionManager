@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
 import sys
@@ -84,6 +85,8 @@ def parse_args(argv):
     commands.add_parser("configure").add_argument("url")
     commands.add_parser("status")
     commands.add_parser("taxonomy")
+    duplicates = commands.add_parser("duplicates", help="Check local files against gallery checksums")
+    duplicates.add_argument("paths", type=Path, nargs="+")
     search = commands.add_parser("search")
     search.add_argument("--q")
     search.add_argument("--limit", type=int, default=60)
@@ -111,6 +114,57 @@ def parse_args(argv):
         else:
             command.add_argument("--cover", type=int, dest="cover_file_id")
     return parser.parse_args(argv)
+
+
+def duplicates(client, paths):
+    """Compare bytes locally. No filenames or file contents are sent to the gallery."""
+    index = request(client, "GET", "exports/database.json")
+    objects = {obj["id"]: obj for obj in index["storage_objects"]}
+    matches = {}
+    for item in index["commissions"]:
+        for node in item["nodes"]:
+            for file in node["files"]:
+                obj = objects[file["storage_object_id"]]
+                checksum = (obj["checksum"] or "").strip('"').lower()
+                key = (obj["size_bytes"], checksum)
+                matches.setdefault(key, []).append(
+                    {"commission": item["id"], "stage": node["name"], "file": file["id"]}
+                )
+
+    files = {}
+    for root in paths:
+        if root.is_symlink():
+            raise ValueError(f"Expected a regular file or directory: {root}")
+        if root.is_dir():
+            for path in sorted(root.rglob("*")):
+                if any(part.startswith(".") for part in path.relative_to(root).parts):
+                    continue
+                if not path.is_symlink() and path.is_file():
+                    files.setdefault(path.resolve(), path)
+        elif root.is_file():
+            files.setdefault(root.resolve(), root)
+        else:
+            raise ValueError(f"Expected a regular file or directory: {root}")
+
+    first = {}
+    results = []
+    for path in files.values():
+        sha = hashlib.sha256()
+        # Single PUTs can use the object's ETag as their checksum.
+        md5 = hashlib.md5(usedforsecurity=False)
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                sha.update(chunk)
+                md5.update(chunk)
+            size = stream.tell()
+        hits = [
+            {**hit, "match": algorithm}
+            for algorithm, checksum in (("sha256", sha.hexdigest()), ("etag", md5.hexdigest()))
+            for hit in matches.get((size, checksum), ())
+        ]
+        results.append({"path": str(path), "duplicate_of": first.get(sha.digest()), "gallery": hits})
+        first.setdefault(sha.digest(), str(path))
+    return results
 
 
 def upload(client, args):
@@ -161,6 +215,8 @@ def run(client, args):
         return request(client, "GET", "commissions", params=fields)
     if not me["can_write"]:
         raise ValueError("A write-scoped API key is required.")
+    if args.command == "duplicates":
+        return duplicates(client, args.paths)
     if args.command == "upload":
         return upload(client, args)
     if args.command == "create":

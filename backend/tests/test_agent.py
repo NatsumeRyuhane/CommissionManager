@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -117,3 +118,50 @@ def test_batch_opens_one_file_at_a_time(tmp_path, monkeypatch):
     agent.upload(None, args)
     assert posted == ["0", "1", "2"]
     assert all(stream.closed for stream in opened)
+
+
+def test_duplicates(cli, tmp_path, capsys):
+    item = cli("create", "--apply")
+    node = next(n for n in item["nodes"] if not n["is_detached"])
+    batch = tmp_path / "batch"
+    batch.mkdir()
+    path = batch / "a.png"
+    Image.new("RGB", (6, 7)).save(path)
+    cli("upload", str(item["id"]), str(node["id"]), str(path), "--apply")
+    file = json.loads(capsys.readouterr().out)["file"]
+    (batch / ".hidden").write_bytes(b"ignore")
+    (batch / "link").symlink_to(path)
+    nested = batch / "nested"
+    nested.mkdir()
+    (nested / "copy").write_bytes(path.read_bytes())
+    (nested / "other").write_bytes(b"different")
+    original, copy, other = cli("duplicates", str(batch), str(path))
+    assert original["duplicate_of"] is None
+    assert copy["duplicate_of"] == str(path)
+    assert original["gallery"] == copy["gallery"] == [
+        {"commission": item["id"], "stage": node["name"], "file": file["id"], "match": "sha256"}
+    ]
+    assert other["gallery"] == [] and other["duplicate_of"] is None
+    assert sum(len(n["files"]) for n in cli("show", str(item["id"]))["nodes"]) == 1
+
+
+def test_duplicates_etag(tmp_path, monkeypatch):
+    path = tmp_path / "one"
+    path.write_bytes(b"abc")
+    etag = hashlib.md5(b"abc", usedforsecurity=False).hexdigest()
+    objects = [
+        {"id": 1, "size_bytes": 3, "checksum": etag},
+        {"id": 2, "size_bytes": 4, "checksum": etag},
+        {"id": 3, "size_bytes": 3, "checksum": None},
+    ]
+    files = [{"id": obj["id"], "storage_object_id": obj["id"]} for obj in objects]
+    node = {"name": "Draft", "files": files}
+
+    def request(client, method, endpoint):
+        assert method == "GET" and endpoint == "exports/database.json"
+        return {"storage_objects": objects, "commissions": [{"id": 7, "nodes": [node]}]}
+
+    monkeypatch.setattr(agent, "request", request)
+    assert agent.duplicates(None, [path])[0]["gallery"] == [
+        {"commission": 7, "stage": "Draft", "file": 1, "match": "etag"}
+    ]
