@@ -30,16 +30,26 @@ class S3Storage(StorageBackendDriver):
         *,
         cdn_base_url: str | None = None,
         signed_url_ttl: int = 600,
+        public_preview_ttl: int = 2_592_000,
     ) -> None:
         self.client = client
         self.bucket = bucket
         self.cdn_base_url = cdn_base_url.rstrip("/") if cdn_base_url else None
         self.signed_url_ttl = signed_url_ttl
+        self.public_preview_ttl = public_preview_ttl
+
+    def save_public_preview(self, key: str, data: bytes) -> StoredFile:
+        if not self.cdn_base_url:
+            return self.save(key, data)
+        return self._put(key, data, CacheControl=f"public, max-age={self.public_preview_ttl}")
 
     def save(self, key: str, data: bytes) -> StoredFile:
+        return self._put(key, data)
+
+    def _put(self, key: str, data: bytes, **metadata: str) -> StoredFile:
         content_type = mimetypes.guess_type(key)[0] or "application/octet-stream"
         self.client.put_object(
-            Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
+            Bucket=self.bucket, Key=key, Body=data, ContentType=content_type, **metadata
         )
         return StoredFile(
             backend=self.backend_name,

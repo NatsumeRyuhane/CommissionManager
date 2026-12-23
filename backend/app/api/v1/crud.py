@@ -585,6 +585,15 @@ def effective_file_visibility(file, context: VisibilityContext) -> Visibility:
     return effective_node_visibility(file.node, context)
 
 
+def is_public_image(file, context: VisibilityContext) -> bool:
+    """A public stage alone cannot expose a private commission or a source file."""
+    return (
+        file.is_image
+        and effective_commission_visibility(file.node.commission, context) == Visibility.public
+        and effective_file_visibility(file, context) == Visibility.public
+    )
+
+
 def has_public_file(commission: Commission, context: VisibilityContext) -> bool:
     """Whether any file is effectively public. Visitors never see commissions
     without one: nothing would render, so they are hidden outright."""
@@ -683,12 +692,7 @@ def _cover(
     # Public covers may go straight to the CDN. No HEAD per tile: the UI
     # falls back to /image if generation is pending or the cache was cleared.
     cdn_urls = None
-    if (
-        visibility_context is not None
-        and cover_file.is_image
-        and effective_commission_visibility(commission, visibility_context) == Visibility.public
-        and effective_file_visibility(cover_file, visibility_context) == Visibility.public
-    ):
+    if visibility_context is not None and is_public_image(cover_file, visibility_context):
         storage = get_storage()
         if storage.backend_name == "s3":
             obj = cover_file.storage_object

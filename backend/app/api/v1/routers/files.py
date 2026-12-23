@@ -152,12 +152,14 @@ async def upload_file(
     db.add(file)
     db.commit()
     db.refresh(file)
+    context = crud.load_visibility_context(db)
     if is_image:
         # eager derivative generation keeps the read path warm for new uploads
         background.add_task(
-            images.generate_presets, obj.id, stored.checksum, stored.key, stored.bucket
+            images.generate_presets, obj.id, stored.checksum, stored.key, stored.bucket,
+            public=crud.is_public_image(file, context),
         )
-    return crud.file_out(file, None, crud.load_visibility_context(db))
+    return crud.file_out(file, None, context)
 
 
 @router.get("/uploads/{upload_id}/progress", response_model=UploadProgressOut)
@@ -490,9 +492,11 @@ def finalize_upload_session(
     db.commit()
     db.refresh(file)
 
+    context = crud.load_visibility_context(db)
     if is_image:
         background.add_task(
-            images.generate_presets, obj.id, obj.checksum, obj.key, obj.bucket
+            images.generate_presets, obj.id, obj.checksum, obj.key, obj.bucket,
+            public=crud.is_public_image(file, context),
         )
 
     cover_id = (
@@ -500,7 +504,7 @@ def finalize_upload_session(
         if file.node.commission.meta
         else None
     )
-    return crud.file_out(file, cover_id, crud.load_visibility_context(db))
+    return crud.file_out(file, cover_id, context)
 
 
 @router.get(
@@ -589,15 +593,7 @@ def _visible_file_or_404(
     if file is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     visibility_context = crud.load_visibility_context(db)
-    commission = file.node.commission
-    # raw-file privacy: non-image files (PSD sources etc.) are never served to
-    # the public regardless of visibility settings; admins can always fetch them
-    public_file = (
-        file.is_image
-        and crud.effective_commission_visibility(commission, visibility_context)
-        == crud.Visibility.public
-        and crud.effective_file_visibility(file, visibility_context) == crud.Visibility.public
-    )
+    public_file = crud.is_public_image(file, visibility_context)
     if not public_file and (principal is None or not principal.can_write):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     return file, public_file
@@ -758,7 +754,8 @@ def get_image(
                 headers=headers,
             )
     background.add_task(
-        images.generate, storage, obj.key, obj.bucket, obj.id, obj.checksum, size, format
+        images.generate, storage, obj.key, obj.bucket, obj.id, obj.checksum, size, format,
+        public=public,
     )
     return JSONResponse(
         status_code=status.HTTP_202_ACCEPTED,

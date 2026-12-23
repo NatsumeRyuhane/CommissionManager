@@ -141,6 +141,8 @@
     touch `/raw`
   - Deleting a file/commission removes its derivatives; commission delete also stops
     leaking original bytes + `storage_objects` rows; export zip stays originals-only
+- [x] New public WebP previews on CDN-backed S3 get a configurable 30-day
+  cache lifetime. Signed URL lifetimes remain unchanged.
 - [x] Public gallery covers can load all responsive WebP sizes directly from the
   CDN. Missing objects fall back to the API for regeneration and streaming.
   Private covers retain the visibility-checked API path.

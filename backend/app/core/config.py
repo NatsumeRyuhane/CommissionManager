@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
     storage_cdn_base_url: str | None = None
     # Lifetime (seconds) of signed URLs minted for private objects.
     storage_signed_url_ttl: int = 600
+    # Browser and CDN freshness for newly generated public WebP previews.
+    storage_public_preview_ttl: int = Field(default=2_592_000, ge=0)
     # Lifetime (seconds) of presigned PUT URLs minted for browser-direct uploads.
     # 15 minutes is enough for most uploads while limiting the orphan window of
     # sessions that were created but never finalized.

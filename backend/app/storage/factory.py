@@ -38,6 +38,7 @@ def _build_s3() -> StorageBackendDriver:
         settings.storage_s3_bucket,
         cdn_base_url=settings.storage_cdn_base_url or None,
         signed_url_ttl=settings.storage_signed_url_ttl,
+        public_preview_ttl=settings.storage_public_preview_ttl,
     )
 
 
