@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Copy, Plus, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Copy, Eye, EyeOff, Plus, X } from "lucide-react";
 
 import { api } from "../api/client";
 import type {
@@ -666,13 +666,15 @@ function VisibilityPanel({
             These defaults also apply to existing work without an override. Private commissions stay
             hidden even when a stage is public.
           </p>
-          <div className="settings-form-grid two">
-            <SelectVisibility
+          <div className="settings-list">
+            <VisibilityChoice
+              showLabel
               label="Commissions"
               value={value.default_commission_visibility}
               onChange={(next) => onChange({ ...value, default_commission_visibility: next })}
             />
-            <SelectVisibility
+            <VisibilityChoice
+              showLabel
               label="Stages without a named rule"
               value={value.default_stage_visibility}
               onChange={(next) => onChange({ ...value, default_stage_visibility: next })}
@@ -760,15 +762,11 @@ function VisibilityPanel({
                   // commas would split the stored template back into stages
                   onChange={(e) => setRow(index, { stage_name: e.target.value.replace(/,/g, "") })}
                 />
-                <select
-                  className="field"
-                  aria-label={`Visibility for ${row.stage_name || "stage " + (index + 1)}`}
+                <VisibilityChoice
+                  label={`Visibility for ${row.stage_name || "stage " + (index + 1)}`}
                   value={row.visibility}
-                  onChange={(e) => setRow(index, { visibility: e.target.value as Visibility })}
-                >
-                  <option value="public">Public</option>
-                  <option value="private">Private</option>
-                </select>
+                  onChange={(visibility) => setRow(index, { visibility })}
+                />
                 <button
                   className="btn sm danger"
                   disabled={busy}
@@ -842,24 +840,46 @@ function VisibilityPanel({
   );
 }
 
-function SelectVisibility({
+function VisibilityChoice({
   label,
+  showLabel = false,
   value,
   onChange,
 }: {
   label: string;
+  showLabel?: boolean;
   value: Visibility;
   onChange: (value: Visibility) => void;
 }) {
-  return (
-    <label>
-      <span className="label">{label}</span>
-      <select className="field" value={value} onChange={(e) => onChange(e.target.value as Visibility)}>
-        <option value="public">Public</option>
-        <option value="private">Private</option>
-      </select>
-    </label>
+  const name = useId();
+  const choices = (
+    <div className="visibility-choice" role="radiogroup" aria-label={label}>
+      {(["public", "private"] as const).map((option) => {
+        const Icon = option === "public" ? Eye : EyeOff;
+        return (
+          <label key={option}>
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            <span>
+              <Icon size={14} aria-hidden="true" />
+              {option === "public" ? "Public" : "Private"}
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
+  return showLabel ? (
+    <div className="settings-list-row">
+      <strong>{label}</strong>
+      {choices}
+    </div>
+  ) : choices;
 }
 
 function StoragePanel({

@@ -178,6 +178,8 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Public and Private appear side by side for global and per-stage defaults, with native
+    keyboard navigation and a compact phone layout.
   - Visibility shows the effective default controls without conflicting preset cards. A sticky
     save bar reports pending edits, validation errors and save results, with discard and retry.
   - Settings → Site saves only the title. Visibility groups stage names, order and access
