@@ -54,7 +54,7 @@ def configure(url):
 
 def configured_client():
     url, key = os.getenv("CMGR_AGENT_URL"), os.getenv("CMGR_AGENT_KEY")
-    if url or key:
+    if url is not None or key is not None:
         if not url or not key:
             raise ValueError("Set CMGR_AGENT_URL and CMGR_AGENT_KEY together.")
         return connect(url, key)

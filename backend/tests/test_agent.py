@@ -70,6 +70,11 @@ def test_configuration(tmp_path, monkeypatch):
         assert str(client.base_url) == "https://gallery.example/api/v1/"
         assert not client.follow_redirects
         assert client.headers["X-API-Key"] == "cmgr_dummy"
+    monkeypatch.setenv("CMGR_AGENT_URL", "")
+    monkeypatch.setenv("CMGR_AGENT_KEY", "")
+    with pytest.raises(ValueError, match="together"):
+        agent.configured_client()
+    monkeypatch.delenv("CMGR_AGENT_KEY")
     monkeypatch.setenv("CMGR_AGENT_URL", "https://other.example")
     with pytest.raises(ValueError, match="together"):
         agent.configured_client()
