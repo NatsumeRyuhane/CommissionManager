@@ -15,6 +15,7 @@ import { ArtistsPanel } from "../components/ArtistsPanel";
 import { Chip } from "../components/Chip";
 import { ExportsPanel } from "../components/ExportsPanel";
 import { TaxonomyManagementPanel } from "../components/TaxonomyManagementPanel";
+import { StageReorder } from "../components/StageReorder";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
@@ -747,17 +748,16 @@ function VisibilityPanel({
                 onDrop={(e) => {
                   e.preventDefault();
                   setDropIndex(null);
-                  if (dragIndex !== null) reorder(dragIndex, index);
+                  if (!busy && dragIndex !== null) reorder(dragIndex, index);
                   setDragIndex(null);
                 }}
               >
-                <button
-                  type="button"
-                  className="lifecycle-stage-handle"
-                  draggable={!busy}
-                  disabled={busy}
-                  title="Drag to reorder stage"
-                  aria-label={`Drag ${row.stage_name || "stage"} to reorder`}
+                <StageReorder
+                  name={row.stage_name || `stage ${index + 1}`}
+                  index={index}
+                  count={rows.length}
+                  busy={busy}
+                  onMove={(to) => reorder(index, to)}
                   onDragStart={(e) => {
                     e.dataTransfer.setData(STAGE_ROW_DRAG_TYPE, String(index));
                     e.dataTransfer.effectAllowed = "move";
@@ -767,9 +767,7 @@ function VisibilityPanel({
                     setDragIndex(null);
                     setDropIndex(null);
                   }}
-                >
-                  <span className="lifecycle-stage-handle-dots" aria-hidden="true" />
-                </button>
+                />
                 <input
                   className="field"
                   aria-label={`Stage ${index + 1} name`}

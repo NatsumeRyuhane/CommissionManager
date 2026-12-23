@@ -107,6 +107,8 @@
   and `/images?visibility=` filtering
 - [x] Visibility/privacy: frontend controls for global defaults and per-commission/stage/file
   overrides
+- [x] Reorder stages in Visibility settings and individual commissions using touch buttons,
+  keyboard arrows or desktop drag. Detached files stay pinned.
 - [x] Lifecycle: shared component, draggable stage reorder handle, drag-and-drop files between
   stages, detached-first exception handling
 - [x] Design polish to match the wireframe handoff: detail page hero + side rail (breadcrumb,
