@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -167,6 +168,17 @@ def duplicates(client, paths):
     return results
 
 
+@contextmanager
+def open_upload(path):
+    if not path.is_file():
+        raise ValueError(f"Expected a regular file: {path}")
+    with path.open("rb") as stream:
+        size = os.fstat(stream.fileno()).st_size
+        if size == 0 or size >= 100 * 1024**2 - 1024:
+            raise ValueError(f"Expected a nonempty file under the proxy limit of 100 MiB: {path}")
+        yield stream
+
+
 def upload(client, args):
     detail = request(client, "GET", f"commissions/{args.commission}")
     node = next((n for n in detail["nodes"] if n["id"] == args.node), None)
@@ -174,13 +186,10 @@ def upload(client, args):
         raise ValueError("Choose a regular stage on the specified commission.")
     if len(set(p.resolve() for p in args.files)) != len(args.files):
         raise ValueError("Duplicate path in upload batch.")
+    # Check the entire batch before writing, then recheck each file on reopen.
     for path in args.files:
-        if not path.is_file():
-            raise ValueError(f"Expected a regular file: {path}")
-        with path.open("rb") as stream:
-            size = os.fstat(stream.fileno()).st_size
-        if size == 0 or size >= 100 * 1024**2 - 1024:
-            raise ValueError(f"Expected a nonempty file under the proxy limit of 100 MiB: {path}")
+        with open_upload(path):
+            pass
     if not args.apply:
         return {
             "commission": args.commission,
@@ -190,7 +199,7 @@ def upload(client, args):
             "files": [path.name for path in args.files],
         }
     for path in args.files:
-        with path.open("rb") as stream:
+        with open_upload(path) as stream:
             result = request(
                 client, "POST", f"nodes/{args.node}/files", files={"upload": (path.name, stream)}
             )

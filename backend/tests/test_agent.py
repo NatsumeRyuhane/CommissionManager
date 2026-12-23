@@ -120,6 +120,25 @@ def test_batch_opens_one_file_at_a_time(tmp_path, monkeypatch):
     assert all(stream.closed for stream in opened)
 
 
+def test_upload_revalidates_next_file_after_preflight(cli, tmp_path, monkeypatch):
+    item = cli("create", "--apply")
+    node = next(n for n in item["nodes"] if not n["is_detached"])
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    receipts = []
+
+    def truncate_next(receipt):
+        receipts.append(receipt["name"])
+        second.write_bytes(b"")
+
+    monkeypatch.setattr(agent, "emit", truncate_next)
+    with pytest.raises(ValueError, match="nonempty"):
+        cli("upload", str(item["id"]), str(node["id"]), str(first), str(second), "--apply")
+    assert receipts == ["first"]
+    assert sum(len(n["files"]) for n in cli("show", str(item["id"]))["nodes"]) == 1
+
+
 def test_duplicates(cli, tmp_path, capsys):
     item = cli("create", "--apply")
     node = next(n for n in item["nodes"] if not n["is_detached"])
