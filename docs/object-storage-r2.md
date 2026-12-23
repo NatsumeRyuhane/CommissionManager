@@ -95,8 +95,10 @@ New public WebP previews written with a CDN configured get a 30-day
 The setting affects new writes. Existing objects retain their headers.
 CDN rules can override freshness, and an edge can evict infrequently used
 objects earlier. A CDN miss alone does not trigger image resizing.
-A browser or CDN can retain a previously public preview until expiry even
-after a visibility change. Pick a shorter lifetime if that matters.
+Changing a commission to private leaves its preview at the same public
+object key. Anyone with the URL can still fetch it after cache expiry.
+To revoke that access, block public reads of the key at the origin and
+purge the CDN cache. Copies already downloaded can remain on users' devices.
 Signed URL lifetimes, originals and private uploads are unchanged.
 
 ## 5. Restart and migrate existing files
