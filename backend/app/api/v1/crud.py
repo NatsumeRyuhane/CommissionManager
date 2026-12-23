@@ -535,6 +535,8 @@ def visibility_settings_out(
     settings: AppSettings, stage_defaults: list[VisibilityStageDefault]
 ) -> VisibilitySettingsOut:
     return VisibilitySettingsOut(
+        default_stage_names=split_stage_names(settings.default_stage_names),
+        allow_public_original_download=settings.allow_public_original_download,
         preset=settings.visibility_preset,
         default_commission_visibility=settings.default_commission_visibility,
         default_stage_visibility=settings.default_stage_visibility,

@@ -64,6 +64,15 @@ def _webhook_out(row: WebhookEndpoint) -> WebhookOut:
     )
 
 
+def _apply_shared_settings(
+    row: AppSettings, body: SiteSettingsUpdate | VisibilitySettingsUpdate
+) -> None:
+    if body.default_stage_names is not None:
+        row.default_stage_names = ", ".join(body.default_stage_names)
+    if body.allow_public_original_download is not None:
+        row.allow_public_original_download = body.allow_public_original_download
+
+
 @router.get("/site", response_model=SiteSettingsOut)
 def get_site_settings(db: Session = Depends(get_db)):
     return crud.site_settings_out(db.get(AppSettings, crud.SETTINGS_ID))
@@ -79,10 +88,7 @@ def update_site_settings(
     row = crud.ensure_app_settings(db)
     if body.site_title is not None:
         row.site_title = body.site_title
-    if body.default_stage_names is not None:
-        row.default_stage_names = ", ".join(body.default_stage_names)
-    if body.allow_public_original_download is not None:
-        row.allow_public_original_download = body.allow_public_original_download
+    _apply_shared_settings(row, body)
     if body.allow_direct_upload is not None:
         # Block enabling at runtime when the deployment-level kill switch is off
         # (bucket CORS may not be configured); disabling is always allowed.
@@ -126,6 +132,7 @@ def update_visibility_settings(
     _require_admin(principal)
     row, _ = crud.ensure_visibility_settings(db)
 
+    _apply_shared_settings(row, body)
     if body.preset is not None:
         row.visibility_preset = body.preset
     if body.default_commission_visibility is not None:

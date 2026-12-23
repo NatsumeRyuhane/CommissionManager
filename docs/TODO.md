@@ -97,6 +97,7 @@
 - [x] Backend settings/admin surface:
   - [x] Site title setting
   - [x] Visibility preset settings + stage defaults
+  - [x] Save the stage template and original download permission in the same transaction as visibility rules
   - [x] Webhook endpoint config CRUD (delivery worker remains below)
   - [x] Storage config summary endpoint (env-driven, read-only)
 - [x] Settings (admin): frontend UI for site title, API keys, visibility presets, and storage config
