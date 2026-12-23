@@ -178,8 +178,10 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Settings → Site saves only the title. Visibility groups stage names, order and access
+    with download permissions. Stored stage notes are preserved without editable note fields.
   - Site-level stage template: `app_settings.default_stage_names` (comma-separated, display
-    order, first = topmost), editable under Settings → Site; `POST /commissions` applies it
+    order, first = topmost), editable under Settings → Visibility; `POST /commissions` applies it
     when `node_names` is omitted (explicit `[]` still opts out)
   - "+ New" creates an Untitled commission from the template and lands directly on the edit
     page; the separate create form and `/commissions/new` route are gone (EditPage is
@@ -201,7 +203,7 @@
     format); rating chip replaced by tile border color (mature = yellow, adult = red,
     general = neutral) with capitalized rating text in the filter popover and detail
     page; phone-size viewports render covers with no overlays at all
-  - Original-download gate: `app_settings.allow_public_original_download` (Settings → Site
+  - Original-download gate: `app_settings.allow_public_original_download` (Settings → Visibility
     toggle, default on); when off, `/files/{id}/raw` and lossless `format=png` derivatives
     require write access — visitors get lossy (jpeg/webp) derivatives only, the viewer hides
     "Original" and saves jpeg for png sources. GIFs are exempt in all circumstances: re-encodes

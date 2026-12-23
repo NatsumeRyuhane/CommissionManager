@@ -1157,7 +1157,7 @@ a.chip:hover,
 .stage-default-list { display: grid; gap: 8px; }
 .stage-default-row {
   display: grid;
-  grid-template-columns: auto minmax(150px, 1fr) 110px minmax(140px, 1.2fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) 110px auto;
   gap: 8px;
   align-items: center;
 }
@@ -2749,15 +2749,11 @@ a.chip:focus-visible,
   .artists-page { padding: 20px 16px 40px; }
 }
 
-/* stage-default rows rewrap: handle + name on the first line, controls below */
-@media (max-width: 700px) {
+@media (max-width: 420px) {
   .stage-default-row {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: auto minmax(0, 1fr) 88px auto;
+    gap: 5px;
   }
-  .stage-default-row > input:first-of-type { flex: 1 1 calc(100% - 40px); }
-  .stage-default-row > select { flex: 0 0 110px; }
-  .stage-default-row > input:nth-of-type(2) { flex: 1 1 90px; }
 }
 
 /* taxonomy management rows: aliases drop to a second line */
