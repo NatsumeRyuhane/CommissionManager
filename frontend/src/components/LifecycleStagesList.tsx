@@ -5,6 +5,7 @@ import type { CommissionFile, CommissionNode, Visibility } from "../api/types";
 import { Chip } from "./Chip";
 import { Cover } from "./Cover";
 import { ImageViewerModal } from "./ImageViewerModal";
+import { StageReorder } from "./StageReorder";
 import { VisibilityToggle } from "./VisibilityToggle";
 
 const NODE_DRAG_TYPE = "application/x-cmgr-node-id";
@@ -139,6 +140,7 @@ export function LifecycleStagesList({
     }
     return out;
   }, [nodes]);
+  const regularIds = nodes.filter((node) => !node.is_detached).map((node) => node.id);
   const viewerNode = viewer ? nodes.find((node) => node.id === viewer.nodeId) : null;
   const viewerImages = viewerNode?.files.filter((file) => file.is_image) ?? [];
 
@@ -155,6 +157,7 @@ export function LifecycleStagesList({
             filesById={filesById}
             onMoveFile={onMoveFile}
             onReorderFile={onReorderFile}
+            regularIds={regularIds}
             onReorderNode={onReorderNode}
             onUpload={onUpload}
             onDismissUpload={onDismissUpload}
@@ -214,6 +217,7 @@ function LifecycleStage({
   onMoveFile,
   onReorderFile,
   onReorderNode,
+  regularIds,
   onUpload,
   onDismissUpload,
   onMoveUpload,
@@ -229,6 +233,7 @@ function LifecycleStage({
   stageActions,
 }: {
   node: CommissionNode;
+  regularIds: number[];
   coverFileId?: number | null;
   busy: boolean;
   uploads: FileUploadPreview[];
@@ -255,7 +260,7 @@ function LifecycleStage({
   const canMove = Boolean(onMoveFile);
   const canReorderFiles = Boolean(onReorderFile);
   const canUpload = Boolean(onUpload && !node.is_detached && !busy);
-  const canReorder = Boolean(onReorderNode && !node.is_detached);
+  const canReorder = Boolean(onReorderNode && !busy && !node.is_detached);
   // Pending uploads can be re-targeted across stages while bytes are in
   // flight or after failure, but never into Detached (mirrors the file-move
   // and cover/visibility lockouts on the detached node).
@@ -321,22 +326,19 @@ function LifecycleStage({
       }
     >
       <div className="lifecycle-stage-head">
-        {canReorder && (
-          <button
-            type="button"
-            className="lifecycle-stage-handle"
-            draggable={!busy}
-            disabled={busy}
-            title="Drag to reorder stage"
-            aria-label={`Drag ${node.name} to reorder`}
+        {onReorderNode && !node.is_detached && (
+          <StageReorder
+            name={node.name}
+            index={regularIds.indexOf(node.id)}
+            count={regularIds.length}
+            busy={busy}
+            onMove={(to) => onReorderNode(node.id, regularIds[to])}
             onDragStart={(e) => {
               e.dataTransfer.setData(NODE_DRAG_TYPE, String(node.id));
               e.dataTransfer.setData("text/plain", `node:${node.id}`);
               e.dataTransfer.effectAllowed = "move";
             }}
-          >
-            <span className="lifecycle-stage-handle-dots" aria-hidden="true" />
-          </button>
+          />
         )}
         <strong>{node.name}</strong>
         {node.is_detached && <Chip kind="rating">detached</Chip>}

@@ -8,18 +8,25 @@ import {
   Plus,
   Search,
   SearchX,
+  Shuffle,
   Users,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api/client";
-import type { CommissionListItem, CommissionStatus, Rating } from "../api/types";
+import type { CommissionListItem, CommissionStatus, ListParams, Rating } from "../api/types";
 import { Chip } from "../components/Chip";
 import { FaGallery } from "../components/FaGallery";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 
 const PAGE_SIZE = 24;
+type Sort = NonNullable<ListParams["sort"]>;
+type Page = { query: ListParams; offset: number };
+
+// Keep the shuffle when returning from a detail page, but start fresh on reload.
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+let gallerySeed = newSeed();
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -54,7 +61,7 @@ interface StoredFilters {
   artists: string[];
   ratings: string[];
   statuses: string[];
-  sort: "date" | "title";
+  sortBy: Sort;
   order: "asc" | "desc";
 }
 
@@ -79,7 +86,10 @@ function readStoredFilters(): Partial<StoredFilters> {
       artists: onlyStrings(p.artists),
       ratings: onlyStrings(p.ratings),
       statuses: onlyStrings(p.statuses),
-      sort: p.sort === "title" || p.sort === "date" ? p.sort : undefined,
+      // Older builds persisted "date" even when nobody touched the sort control.
+      sortBy: p.sortBy === "date" || p.sortBy === "title" || p.sortBy === "random"
+        ? p.sortBy
+        : p.sort === "title" ? "title" : "random",
       order: p.order === "asc" || p.order === "desc" ? p.order : undefined,
     };
   } catch {
@@ -138,21 +148,13 @@ function FilterChips({
   );
 }
 
-/**
- * Render the gallery page with search, category and rating filters, sorting controls, and paginated commission results.
- *
- * The component loads available category labels, fetches a paged list of commissions based on the current
- * query/filters/sort/limit, and displays loading, error, empty-state, or a gallery with "Load more" pagination.
- * If the current user can write, a "+ New" link is shown.
- *
- * @returns The gallery page element that contains filter/search UI, sort controls, commission gallery, and pagination controls.
- */
 export function GalleryPage() {
   const { canWrite } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<CommissionListItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [page, setPage] = useState<Page | null>(null);
+  const [nextPage, setNextPage] = useState<Page | null>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,9 +176,8 @@ export function GalleryPage() {
   });
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
   const [maxRating, setMaxRating] = useState<Rating>(readMaxRating);
-  const [sort, setSort] = useState<"date" | "title">(() =>
-    stored.sort === "title" ? "title" : "date",
-  );
+  const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
+  const [seed, setSeed] = useState(gallerySeed);
   const [order, setOrder] = useState<"asc" | "desc">(() =>
     stored.order === "asc" ? "asc" : "desc",
   );
@@ -186,8 +187,25 @@ export function GalleryPage() {
   const [allChars, setAllChars] = useState<string[]>([]);
   const [allArtists, setAllArtists] = useState<string[]>([]);
 
-  // ratings the content gate lets through, in cumulative order
-  const allowedRatings = RATING_ORDER.slice(0, RATING_ORDER.indexOf(maxRating) + 1);
+  const allowedRatings = useMemo(
+    () => RATING_ORDER.slice(0, RATING_ORDER.indexOf(maxRating) + 1),
+    [maxRating],
+  );
+
+  function nextOrder(mode: Sort) {
+    if (mode === sort) return order === "desc" ? "asc" : "desc";
+    return mode === "title" ? "asc" : "desc";
+  }
+
+  function selectSort(next: Sort) {
+    if (next === "random") {
+      gallerySeed = newSeed();
+      setSeed(gallerySeed);
+    } else {
+      setOrder(nextOrder(next));
+    }
+    setSort(next);
+  }
 
   function setGate(next: Rating) {
     setMaxRating(next);
@@ -220,11 +238,6 @@ export function GalleryPage() {
       .catch(() => undefined);
   }, []);
 
-  // reset to the first page whenever the query changes
-  useEffect(() => {
-    setLimit(PAGE_SIZE);
-  }, [q, cats, tags, chars, artists, ratings, statuses, maxRating, sort, order]);
-
   // persist the active filter set so it survives reloads and revisits
   useEffect(() => {
     try {
@@ -236,7 +249,7 @@ export function GalleryPage() {
         artists,
         ratings,
         statuses,
-        sort,
+        sortBy: sort,
         order,
       };
       window.localStorage.setItem(FILTERS_KEY, JSON.stringify(payload));
@@ -245,35 +258,41 @@ export function GalleryPage() {
     }
   }, [q, cats, tags, chars, artists, ratings, statuses, sort, order]);
 
+  const query = useMemo<ListParams>(() => {
+    const allRatings = allowedRatings.length === RATING_ORDER.length;
+    return {
+      q: q || undefined,
+      categories: cats,
+      tags,
+      characters: chars,
+      artists,
+      status: statuses,
+      rating: ratings.length ? ratings : allRatings ? [] : allowedRatings,
+      sort,
+      ...(sort === "random" ? { seed } : { order }),
+      limit: PAGE_SIZE,
+    };
+  }, [q, cats, tags, chars, artists, ratings, statuses, allowedRatings, sort, seed, order]);
+
+  // An offset belongs to exactly one query. Reset synchronously when the
+  // filters or shuffle change, even if a previous page is still in flight.
+  const offset = page?.query === query ? page.offset : 0;
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    // clear any prior failure so a recovered fetch doesn't keep showing a stale
-    // error (and so the auto-load guard below can re-arm on success)
     setError(null);
     api
-      .listCommissionsPaged({
-        q: q || undefined,
-        categories: cats,
-        tags,
-        characters: chars,
-        artists,
-        status: statuses,
-        // explicit picks are already gate-pruned; otherwise the gate itself
-        // filters (an all-open gate needs no param)
-        rating: ratings.length
-          ? ratings
-          : allowedRatings.length === RATING_ORDER.length
-            ? []
-            : allowedRatings,
-        sort,
-        order,
-        limit,
-        offset: 0,
-      })
+      .listCommissionsPaged({ ...query, offset })
       .then((res) => {
         if (cancelled) return;
-        setItems(res.items);
+        setItems((previous) => {
+          if (!offset) return res.items;
+          // A new upload may have shifted a previously seen item onto this page.
+          const seen = new Set(previous.map((item) => item.id));
+          return [...previous, ...res.items.filter((item) => !seen.has(item.id))];
+        });
+        const end = offset + res.items.length;
+        setNextPage(res.items.length && end < res.total ? { query, offset: end } : null);
         setTotal(res.total);
       })
       .catch((e) => !cancelled && setError(String(e)))
@@ -281,14 +300,10 @@ export function GalleryPage() {
     return () => {
       cancelled = true;
     };
-    // allowedRatings is derived from maxRating
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, tags, chars, artists, ratings, statuses, maxRating, sort, order, limit]);
+  }, [query, offset]);
 
-  const hasMore = items.length < total;
-  // A query change resets `limit` to one page, so loading at that limit with
-  // items already on screen means they're about to be replaced, not extended.
-  const refreshing = loading && limit === PAGE_SIZE && items.length > 0;
+  const hasMore = nextPage?.query === query;
+  const refreshing = loading && offset === 0 && items.length > 0;
 
   // Auto-load the next page as the sentinel nears the viewport. We only attach
   // the observer while idle (no in-flight request or error) and more pages
@@ -298,18 +313,22 @@ export function GalleryPage() {
   // at the bottom. Skipping on `error` stops a failed fetch from hammering the
   // API in a tight retry loop (items/total are unchanged, so hasMore stays true).
   useEffect(() => {
-    if (loading || error || !hasMore) return;
+    if (loading || error || !nextPage || nextPage.query !== query) return;
     const el = sentinelRef.current;
     if (!el) return;
+    let active = true;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) setLimit((l) => l + PAGE_SIZE);
+        if (active && entries[0]?.isIntersecting) setPage(nextPage);
       },
       { rootMargin: "800px 0px" },
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, [loading, error, hasMore]);
+    return () => {
+      active = false;
+      io.disconnect();
+    };
+  }, [loading, error, nextPage, query]);
 
   const activeCount =
     cats.length +
@@ -353,7 +372,7 @@ export function GalleryPage() {
           first when the bar is cramped */}
       <TopBar meta={<span className="mono-sm muted">{total} works</span>}>
         <div
-          className="rating-gate"
+          className="gallery-segments rating-gate"
           role="group"
           aria-label="Maximum content rating"
           title="Show content rated up to the selected level"
@@ -370,24 +389,41 @@ export function GalleryPage() {
             </button>
           ))}
         </div>
-        <button
-          className="btn sm"
-          onClick={() => {
-            if (sort === "date") setOrder(order === "desc" ? "asc" : "desc");
-            else setSort("date");
-          }}
-        >
-          Sort: {sort}
-          {order === "desc" ? <ArrowDown /> : <ArrowUp />}
-        </button>
+        <div className="gallery-segments gallery-sort" role="group" aria-label="Sort commissions">
+          {(["random", "date", "title"] as const).map((mode) => {
+            const active = sort === mode;
+            const label = mode === "random"
+              ? active ? "Shuffle again" : "Random order"
+              : `Sort by ${mode} ${nextOrder(mode) === "asc" ? "ascending" : "descending"}`;
+            return (
+              <button
+                key={mode}
+                type="button"
+                className={active ? "active" : ""}
+                aria-pressed={active}
+                title={label}
+                onClick={() => selectSort(mode)}
+              >
+                {mode === "random" && <Shuffle size={13} aria-hidden="true" />}
+                {capitalize(mode)}
+                {active && mode !== "random" && (
+                  order === "asc"
+                    ? <ArrowUp size={13} aria-label="Ascending" />
+                    : <ArrowDown size={13} aria-label="Descending" />
+                )}
+              </button>
+            );
+          })}
+        </div>
         <div style={{ position: "relative" }}>
           <button
-            className="btn sm"
+            className="btn sm gallery-search"
+            aria-label="Search and filter"
             onClick={() => setFilterOpen((v) => !v)}
             aria-expanded={filterOpen}
           >
             <Search />
-            Search &amp; filter
+            <span>Search &amp; filter</span>
             {activeCount > 0 && (
               <span className="filter-count" aria-label={`${activeCount} active filters`}>
                 {activeCount}
@@ -533,7 +569,7 @@ export function GalleryPage() {
           // while a "load more" is in flight, tail the grid with placeholders for
           // the page being fetched (clamped to however many actually remain)
           skeletonCount={
-            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - items.length) : 0
+            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - offset) : 0
           }
           refreshing={refreshing}
         />

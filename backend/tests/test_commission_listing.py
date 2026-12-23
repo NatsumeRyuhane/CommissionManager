@@ -169,6 +169,29 @@ def test_list_sorting_by_title_and_date(admin_client: TestClient):
     assert [item["title"] for item in by_date] == ["alpha", "Charlie", "Bravo"]
 
 
+def test_random_sort_is_stable_across_pages_and_filters(admin_client: TestClient):
+    ids = [
+        _make(admin_client, title=f"Work {i}", rating="general" if i % 2 else "mature")["id"]
+        for i in range(10)
+    ]
+
+    def listing(seed=42, **params):
+        res = admin_client.get(
+            "/api/v1/commissions", params={"sort": "random", "seed": seed, **params}
+        )
+        assert res.status_code == 200, res.text
+        return [item["id"] for item in res.json()]
+
+    shuffled = listing()
+    assert sorted(shuffled) == sorted(ids)
+    assert listing(limit=4) + listing(offset=4) == shuffled
+    assert listing(seed=43) != shuffled
+    assert listing(rating="general") == [i for i in shuffled if i in ids[1::2]]
+    # None of the commissions has a public file.
+    admin_client.cookies.clear()
+    assert listing() == []
+
+
 def test_update_preserves_unspecified_relationships_and_clears_supplied_lists(
     admin_client: TestClient,
 ):

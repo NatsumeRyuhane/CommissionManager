@@ -68,6 +68,7 @@ function toQuery(params: ListParams): string {
   const sp = new URLSearchParams();
   if (params.q) sp.set("q", params.q);
   if (params.sort) sp.set("sort", params.sort);
+  if (params.seed != null) sp.set("seed", String(params.seed));
   if (params.order) sp.set("order", params.order);
   if (params.limit != null) sp.set("limit", String(params.limit));
   if (params.offset != null) sp.set("offset", String(params.offset));

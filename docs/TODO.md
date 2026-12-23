@@ -33,6 +33,7 @@
   - [x] `commissions/{id}/files`, `/images?visibility=`
   - [x] `commissions/{id}/copy-json` (the documented agent payload, no credentials)
   - [x] list endpoint with search / filter / sort
+  - [x] Seeded random ordering across commission pages and filtered subsets
   - [x] list pagination (`limit`/`offset`) + `X-Total-Count` header
   - [x] `labels`, `characters`, `artists` read
   - [x] Case-insensitive taxonomy uniqueness and literal typeahead matching
@@ -48,6 +49,8 @@
   (against a Postgres service container) and frontend `pnpm build` (typecheck + bundle) run in
   parallel
 - [x] Config: all settings required from env / `.env` (no in-code defaults); `.env.example` committed
+- [x] Gallery starts on Random. Keep the shuffle across navigation and 24-item pages,
+  reshuffle on demand or reload, and remember explicit date/title choices.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
 
 ### Frontend
@@ -107,6 +110,8 @@
   and `/images?visibility=` filtering
 - [x] Visibility/privacy: frontend controls for global defaults and per-commission/stage/file
   overrides
+- [x] Reorder stages in Visibility settings and individual commissions using touch buttons,
+  keyboard arrows or desktop drag. Detached files stay pinned.
 - [x] Lifecycle: shared component, draggable stage reorder handle, drag-and-drop files between
   stages, detached-first exception handling
 - [x] Design polish to match the wireframe handoff: detail page hero + side rail (breadcrumb,
@@ -178,6 +183,8 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Stage edits respect the draft fallback and preserve matching rules and notes on rename.
+    Template length validation counts Unicode code points like the API.
   - Public and Private appear side by side for global and per-stage defaults, with native
     keyboard navigation and a compact phone layout.
   - Visibility shows the effective default controls without conflicting preset cards. A sticky
