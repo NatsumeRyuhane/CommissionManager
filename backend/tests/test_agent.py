@@ -1,0 +1,81 @@
+import json
+
+import pytest
+from PIL import Image
+
+import agent
+
+
+@pytest.fixture
+def cli(admin_client):
+    key = admin_client.post("/api/v1/api-keys", json={"name": "Agent", "scopes": ["write"]}).json()[
+        "full_key"
+    ]
+    admin_client.post("/api/v1/auth/logout")
+    admin_client.headers["X-API-Key"] = key
+    admin_client.base_url = "http://testserver/api/v1/"
+
+    def invoke(*argv):
+        return agent.run(admin_client, agent.parse_args(argv))
+
+    return invoke
+
+
+def test_agent_workflow(cli, tmp_path, capsys, client):
+    args = ("create", "--title", "Winter", "--stage", "Final", "--artist", "Star")
+    assert cli(*args)["body"]["visibility_override"] == "private"
+    assert cli("search") == []
+    item = cli(*args, "--apply")
+    assert item["effective_visibility"] == "private"
+    cid = str(item["id"])
+    node = next(n for n in item["nodes"] if not n["is_detached"])
+    assert cli("taxonomy")["artists"][0]["name"] == "Star"
+    assert cli("search", "--artists", "Star", "--tags", "__none__")[0]["id"] == item["id"]
+    assert cli("update", cid, "--tag", "Snow")["body"] == {"tag_names": ["Snow"]}
+    assert cli("show", cid)["tags"] == []
+    assert cli("update", cid, "--tag", "Snow", "--apply")["artists"] == ["Star"]
+
+    path = tmp_path / "雪.png"
+    Image.new("RGB", (10, 20)).save(path)
+    upload = ("upload", cid, str(node["id"]), str(path))
+    assert cli(*upload)["stage"] == "Final"
+    with pytest.raises(ValueError, match="regular file"):
+        cli(*upload, str(tmp_path / "missing"), "--apply")
+    with pytest.raises(ValueError, match="Duplicate"):
+        cli(*upload, str(path), "--apply")
+    with pytest.raises(ValueError, match="regular stage"):
+        cli("upload", cid, "9999", str(path), "--apply")
+    assert all(not n["files"] for n in cli("show", cid)["nodes"])
+    cli(*upload, "--apply")
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["file"]["width"] == 10
+    assert receipt["name"] == path.name
+    assert cli("show", cid)["cover"]["file_id"] == receipt["file"]["id"]
+    client.headers.pop("X-API-Key")
+    assert client.get(f"commissions/{cid}").status_code == 404
+    with pytest.raises(ValueError, match="rejected"):
+        cli("status")
+
+
+def test_configuration(tmp_path, monkeypatch):
+    config = tmp_path / "config" / "agent.json"
+    monkeypatch.setattr(agent, "CONFIG", config)
+    monkeypatch.delenv("CMGR_AGENT_URL", raising=False)
+    monkeypatch.delenv("CMGR_AGENT_KEY", raising=False)
+    monkeypatch.setattr(agent.getpass, "getpass", lambda _: "cmgr_dummy")
+    monkeypatch.setattr(agent, "check_key", lambda _: {"can_write": True})
+    agent.configure("https://gallery.example")
+    assert config.stat().st_mode & 0o777 == 0o600
+    with agent.configured_client() as client:
+        assert str(client.base_url) == "https://gallery.example/api/v1/"
+        assert not client.follow_redirects
+        assert client.headers["X-API-Key"] == "cmgr_dummy"
+    monkeypatch.setenv("CMGR_AGENT_URL", "https://other.example")
+    with pytest.raises(ValueError, match="together"):
+        agent.configured_client()
+
+
+@pytest.mark.parametrize("url", ["http://gallery.example", "https://user@host", "https://host/api"])
+def test_invalid_origin(url):
+    with pytest.raises(ValueError, match="origin"):
+        agent.connect(url, "cmgr_dummy")

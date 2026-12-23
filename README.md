@@ -34,6 +34,26 @@ silently falling back to insecure dev values. The full set of variables is docum
 
 ---
 
+## Agent uploads
+
+Create a dedicated write key in **Settings → API keys** on the running site.
+In a local terminal, replace the example origin and paste the key at the hidden prompt.
+
+```sh
+uv run --project backend python backend/agent.py configure https://gallery.example
+uv run --project backend python backend/agent.py status
+uv run --project backend python backend/agent.py search --categories __none__
+```
+
+The client verifies the key before saving it with the site origin in
+`~/.config/commission-manager/agent.json` (owner-only, plaintext). Alternatively
+supply both `CMGR_AGENT_URL` and `CMGR_AGENT_KEY` through your environment.
+Revoke the key in Settings when finished. Write keys have broad edit access.
+
+See the [upload workflow](.agents/skills/commission-manager/SKILL.md) for batch
+uploads and categorization. Writes default to previews. API keys use the
+proxied upload endpoint with a 100 MiB request limit in the bundled nginx.
+
 ## Quick start (managed scripts)
 
 Two stdlib-only Python helpers wrap the whole workflow — no virtualenv needed, just Python 3
