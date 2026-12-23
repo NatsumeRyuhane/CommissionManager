@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from hashlib import blake2s
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
@@ -27,7 +28,8 @@ router = APIRouter(prefix="/commissions", tags=["commissions"])
 
 
 def _load_all(db: Session) -> list[Commission]:
-    stmt = select(Commission).options(
+    # Python's stable sort keeps this order when titles or dates tie across pages.
+    stmt = select(Commission).order_by(Commission.id).options(
         selectinload(Commission.meta),
         selectinload(Commission.labels),
         selectinload(Commission.characters),
@@ -94,6 +96,7 @@ def list_commissions(
     char_max: int | None = None,
     sort: str = "date",
     order: str = "desc",
+    seed: int = Query(default=0, ge=0, le=2**32 - 1, description="Reuse for every random page"),
     limit: int = Query(default=60, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ):
@@ -154,6 +157,10 @@ def list_commissions(
         ]
 
     def sort_key(c: Commission):
+        if sort == "random":
+            # A rank per ID keeps the same relative order across pages, filters
+            # and workers, regardless of the order PostgreSQL returned the rows.
+            return blake2s(f"{seed}:{c.id}".encode(), digest_size=8).digest(), c.id
         meta = c.meta
         if sort == "title":
             return (meta.title or "").lower() if meta else ""

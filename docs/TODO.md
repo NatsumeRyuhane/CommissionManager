@@ -33,6 +33,7 @@
   - [x] `commissions/{id}/files`, `/images?visibility=`
   - [x] `commissions/{id}/copy-json` (the documented agent payload, no credentials)
   - [x] list endpoint with search / filter / sort
+  - [x] Seeded random ordering across commission pages and filtered subsets
   - [x] list pagination (`limit`/`offset`) + `X-Total-Count` header
   - [x] `labels`, `characters`, `artists` read
   - [x] Case-insensitive taxonomy uniqueness and literal typeahead matching
