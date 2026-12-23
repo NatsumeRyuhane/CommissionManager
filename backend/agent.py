@@ -4,6 +4,7 @@ import argparse
 import getpass
 import hashlib
 import json
+import mimetypes
 import os
 import sys
 import tempfile
@@ -168,15 +169,72 @@ def duplicates(client, paths):
     return results
 
 
+def direct_upload_available(client):
+    try:
+        caps = request(client, "GET", "settings/storage/capabilities")
+    except httpx.HTTPStatusError as exc:
+        # Older servers omit this endpoint or reserve it for browser admins.
+        if exc.response.status_code in (403, 404):
+            return False
+        raise
+    return caps["direct_upload_available"]
+
+
+def upload_direct(client, node, path, stream, size):
+    # Photoshop sources are attachments. An image/* type would trigger a full
+    # read-back and image processing on the gallery server.
+    content_type = mimetypes.guess_type(path.name)[0]
+    if not content_type or path.suffix.lower() in {".psd", ".psb"}:
+        content_type = "application/octet-stream"
+    session = request(
+        client, "POST", f"nodes/{node}/uploads",
+        json={"filename": path.name, "content_type": content_type, "size_bytes": size},
+    )
+    endpoint = f"uploads/{session['session_id']}"
+    try:
+        target = httpx.URL(session["upload_url"])
+        if session["upload_method"] != "PUT" or target.userinfo or not target.host or not (
+            target.scheme == "https"
+            or (target.scheme == "http" and target.host in {"localhost", "127.0.0.1", "::1"})
+        ):
+            raise ValueError("Invalid direct upload target")
+        # Keep gallery credentials and cookies off the signed storage request.
+        response = httpx.put(
+            target, content=stream, headers=session["upload_headers"],
+            timeout=httpx.Timeout(300, connect=15), follow_redirects=False,
+        )
+        response.raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as exc:
+        try:
+            client.delete(endpoint).raise_for_status()
+        except httpx.HTTPError:
+            pass  # The server can sweep expired pending sessions.
+        # HTTP errors can include the full presigned URL.
+        reason = type(exc).__name__
+        if isinstance(exc, httpx.HTTPStatusError):
+            reason = f"HTTP {exc.response.status_code}"
+        raise ValueError(f"Storage PUT failed for {path.name} ({reason}).") from None
+    # A lost finalize response may already have committed the file. Keep the
+    # session for status checks and idempotent finalization in that case.
+    try:
+        return request(client, "POST", f"{endpoint}/finalize")
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ValueError(
+            f"Could not confirm {path.name}. Check GET /{endpoint} before retrying."
+        ) from exc
+
+
 @contextmanager
-def open_upload(path):
+def open_upload(path, direct):
     if not path.is_file():
         raise ValueError(f"Expected a regular file: {path}")
     with path.open("rb") as stream:
         size = os.fstat(stream.fileno()).st_size
-        if size == 0 or size >= 100 * 1024**2 - 1024:
-            raise ValueError(f"Expected a nonempty file under the proxy limit of 100 MiB: {path}")
-        yield stream
+        if size == 0:
+            raise ValueError(f"Expected a nonempty file: {path}")
+        if not direct and size >= 100 * 1024**2 - 1024:
+            raise ValueError(f"File exceeds the 100 MiB proxy limit. Enable direct uploads: {path}")
+        yield stream, size
 
 
 def upload(client, args):
@@ -186,9 +244,10 @@ def upload(client, args):
         raise ValueError("Choose a regular stage on the specified commission.")
     if len(set(p.resolve() for p in args.files)) != len(args.files):
         raise ValueError("Duplicate path in upload batch.")
+    direct = direct_upload_available(client)
     # Check the entire batch before writing, then recheck each file on reopen.
     for path in args.files:
-        with open_upload(path):
+        with open_upload(path, direct):
             pass
     if not args.apply:
         return {
@@ -196,13 +255,17 @@ def upload(client, args):
             "visibility": detail["effective_visibility"],
             "stage": node["name"],
             "stage_visibility": node["effective_visibility"],
+            "transport": "direct" if direct else "proxy",
             "files": [path.name for path in args.files],
         }
     for path in args.files:
-        with open_upload(path) as stream:
-            result = request(
-                client, "POST", f"nodes/{args.node}/files", files={"upload": (path.name, stream)}
-            )
+        with open_upload(path, direct) as (stream, size):
+            if direct:
+                result = upload_direct(client, args.node, path, stream, size)
+            else:
+                result = request(
+                    client, "POST", f"nodes/{args.node}/files", files={"upload": (path.name, stream)}
+                )
         # Flush each receipt so a failed later file doesn't hide earlier successes.
         emit({"name": path.name, "file": result})
 

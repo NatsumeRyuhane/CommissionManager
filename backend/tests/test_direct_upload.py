@@ -9,14 +9,17 @@ in test_file_delivery and test_storage_s3.
 from __future__ import annotations
 
 import io
+import json
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
+import agent
 from app.core.config import settings
 from app.models import AppSettings, CommissionFile, StorageObject, UploadSession
 from app.storage.s3 import S3Storage
@@ -153,6 +156,35 @@ def test_write_key_direct_upload_lifecycle(admin_client, s3_storage):
     assert client.post(url + "/finalize", headers=headers).json()["id"] == first.json()["id"]
     assert client.get(uploads, headers=headers).json() == []
     assert client.delete(url, headers=headers).status_code == 409
+
+
+def test_agent_direct_upload_through_app(admin_client, s3_storage, tmp_path, monkeypatch, capsys):
+    _enable_direct_upload(admin_client)
+    cid, node = _create_commission(admin_client)
+    key = _key(admin_client)
+    admin_client.post("/api/v1/auth/logout")
+    admin_client.headers.update(key)
+    admin_client.base_url = "http://testserver/api/v1/"
+    path = tmp_path / "drawing.png"
+    path.write_bytes(_png(width=42))
+
+    def storage(self, req):
+        assert req.method == "PUT"
+        assert req.headers["content-type"] == "image/png"
+        _put_bytes(s3_storage, _key_from_url(str(req.url)), req.read(), "image/png")
+        return httpx.Response(200)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", storage)
+    args = agent.parse_args(["upload", str(cid), str(node), str(path)])
+    assert agent.run(admin_client, args)["transport"] == "direct"
+    assert admin_client.get(f"nodes/{node}/uploads").json() == []
+    args.apply = True
+    agent.run(admin_client, args)
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["file"]["width"] == 42
+    detail = admin_client.get(f"commissions/{cid}").json()
+    assert detail["cover"]["file_id"] == receipt["file"]["id"]
+    assert admin_client.get(f"nodes/{node}/uploads").json() == []
 
 
 def test_upload_session_access_is_scoped_to_key_id(admin_client, s3_storage):

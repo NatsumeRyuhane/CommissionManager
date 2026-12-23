@@ -1,6 +1,7 @@
 import hashlib
 import json
 
+import httpx
 import pytest
 from PIL import Image
 
@@ -39,7 +40,9 @@ def test_agent_workflow(cli, tmp_path, capsys, client):
     path = tmp_path / "雪.png"
     Image.new("RGB", (10, 20)).save(path)
     upload = ("upload", cid, str(node["id"]), str(path))
-    assert cli(*upload)["stage"] == "Final"
+    preview = cli(*upload)
+    assert preview["stage"] == "Final"
+    assert preview["transport"] == "proxy"
     with pytest.raises(ValueError, match="regular file"):
         cli(*upload, str(tmp_path / "missing"), "--apply")
     with pytest.raises(ValueError, match="Duplicate"):
@@ -101,6 +104,8 @@ def test_batch_opens_one_file_at_a_time(tmp_path, monkeypatch):
         return opened[-1]
 
     def request(client, method, path, **kwargs):
+        if path == "settings/storage/capabilities":
+            return {"direct_upload_available": False}
         if method == "GET":
             node = {"id": 2, "name": "Final", "is_detached": False, "effective_visibility": "private"}
             return {"nodes": [node], "effective_visibility": "private"}
@@ -118,6 +123,111 @@ def test_batch_opens_one_file_at_a_time(tmp_path, monkeypatch):
     agent.upload(None, args)
     assert posted == ["0", "1", "2"]
     assert all(stream.closed for stream in opened)
+
+
+@pytest.mark.parametrize("status", [403, 404])
+def test_legacy_capabilities_keep_proxy_limit(tmp_path, status):
+    def handle(req):
+        assert req.method == "GET"
+        if req.url.path.endswith("/capabilities"):
+            return httpx.Response(status)
+        node = {"id": 2, "name": "Final", "is_detached": False, "effective_visibility": "private"}
+        return httpx.Response(200, json={"nodes": [node], "effective_visibility": "private"})
+
+    path = tmp_path / "art.psd"
+    args = agent.parse_args(["upload", "1", "2", str(path)])
+    with httpx.Client(base_url="https://site.test", transport=httpx.MockTransport(handle)) as c:
+        path.write_bytes(b"ok")
+        assert agent.upload(c, args)["transport"] == "proxy"
+        with path.open("wb") as stream:
+            stream.truncate(101 * 1024**2)
+        args.apply = True
+        with pytest.raises(ValueError, match="100 MiB"):
+            agent.upload(c, args)
+
+
+def test_large_upload_keeps_gallery_key_off_storage(tmp_path, monkeypatch, capsys):
+    size = 101 * 1024**2
+    path = tmp_path / "layers.PSD"
+    with path.open("wb") as f:
+        f.truncate(size)
+    calls = []
+
+    def handle(req):
+        calls.append((req.method, req.url.path))
+        assert req.headers["X-API-Key"] == "cmgr_test"
+        if req.url.path.endswith("/capabilities"):
+            return httpx.Response(200, json={"direct_upload_available": True})
+        if req.url.path == "/commissions/1":
+            node = {"id": 2, "name": "Final", "is_detached": False, "effective_visibility": "private"}
+            return httpx.Response(200, json={"nodes": [node], "effective_visibility": "private"})
+        if req.url.path == "/nodes/2/uploads":
+            assert json.loads(req.content) == {
+                "filename": path.name, "size_bytes": size, "content_type": "application/octet-stream"
+            }
+            return httpx.Response(201, json={
+                "session_id": "a", "upload_method": "PUT",
+                "upload_url": "https://bucket.test/key?signature=secret",
+                "upload_headers": {"Content-Type": "application/octet-stream"},
+            })
+        assert req.url.path == "/uploads/a/finalize"
+        return httpx.Response(201, json={"id": 5})
+
+    def storage(self, req):
+        calls.append((req.method, req.url.path))
+        assert req.url.host == "bucket.test"
+        assert not {"x-api-key", "cookie", "authorization"}.intersection(req.headers)
+        assert req.headers["content-type"] == "application/octet-stream"
+        assert int(req.headers["content-length"]) == size
+        assert sum(len(chunk) for chunk in req.stream) == size
+        return httpx.Response(200)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", storage)
+    with httpx.Client(
+        base_url="https://site.test", transport=httpx.MockTransport(handle),
+        headers={"X-API-Key": "cmgr_test"},
+    ) as c:
+        args = agent.parse_args(["upload", "1", "2", str(path)])
+        assert agent.upload(c, args)["transport"] == "direct"
+        assert all(method == "GET" for method, _ in calls)
+        args.apply = True
+        agent.upload(c, args)
+    assert calls[-3:] == [("POST", "/nodes/2/uploads"), ("PUT", "/key"), ("POST", "/uploads/a/finalize")]
+    assert json.loads(capsys.readouterr().out) == {"name": path.name, "file": {"id": 5}}
+
+
+@pytest.mark.parametrize("failure", ["put", "redirect", "finalize"])
+def test_direct_failure_never_reuploads(tmp_path, monkeypatch, failure):
+    calls = []
+
+    def handle(req):
+        calls.append((req.method, req.url.path))
+        if req.url.path == "/nodes/2/uploads":
+            return httpx.Response(201, json={
+                "session_id": "a", "upload_method": "PUT",
+                "upload_url": "https://bucket.test/key?signature=secret", "upload_headers": {},
+            })
+        if req.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(503)
+
+    def storage(self, req):
+        calls.append((req.method, req.url.path))
+        if failure == "redirect":
+            return httpx.Response(307, headers={"Location": "https://elsewhere.test/"})
+        return httpx.Response(403 if failure == "put" else 200)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", storage)
+    path = tmp_path / "one.png"
+    path.write_bytes(b"1")
+    with httpx.Client(base_url="https://site.test", transport=httpx.MockTransport(handle)) as c:
+        with path.open("rb") as stream, pytest.raises(ValueError) as err:
+            agent.upload_direct(c, 2, path, stream, 1)
+    assert "secret" not in str(err.value)
+    if failure == "finalize":
+        assert "GET /uploads/a" in str(err.value)
+    last = ("POST", "/uploads/a/finalize") if failure == "finalize" else ("DELETE", "/uploads/a")
+    assert calls == [("POST", "/nodes/2/uploads"), ("PUT", "/key"), last]
 
 
 def test_upload_revalidates_next_file_after_preflight(cli, tmp_path, monkeypatch):

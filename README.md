@@ -59,8 +59,22 @@ ETag matches as candidates. Resized copies, different encodings and missing
 or multipart checksums need visual review. The command never uploads or deletes.
 
 See the [upload workflow](.agents/skills/commission-manager/SKILL.md) for batch
-uploads and categorization. Writes default to previews. API keys use the
-proxied upload endpoint with a 100 MiB request limit in the bundled nginx.
+uploads and categorization. Writes default to previews. Run
+`upload COMMISSION_ID NODE_ID FILE [FILE ...]` to check the destination
+and transport, then append `--apply` to upload.
+
+With S3 or R2 and **Settings → Storage → Direct uploads** enabled, the CLI
+streams each file to a short-lived signed PUT URL. Only the gallery receives
+the API key. The gallery checks the stored size before registering the file.
+Local storage, disabled direct uploads and older servers use the bundled
+nginx proxy, which limits requests to 100 MiB. A failed direct transfer
+stops the batch without resending the file through the proxy.
+
+Run the included Alembic migration before starting the updated API.
+Write keys can see and manage their own upload sessions. Admins can manage
+all sessions, including those created before the migration. Revoking a key
+blocks further API calls. An already issued signed URL can still be used
+until it expires.
 
 ## Quick start (managed scripts)
 

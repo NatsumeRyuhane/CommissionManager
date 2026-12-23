@@ -26,9 +26,14 @@ Settings → API keys. Keep the key out of chat, logs, and command arguments.
 4. For authorized changes, append `--apply`. Use the returned commission and
    stage IDs with `upload COMMISSION_ID NODE_ID FILE [FILE ...]`. Preview first
    to check visibility, especially for existing public commissions. Uploads
-   inherit stage visibility. Keep unpublished artwork private. Use
+   inherit stage visibility. Check `transport` in the preview. Direct uploads
+   stream to S3 or R2 with a signed URL. Proxy uploads must fit the 100 MiB
+   request limit. Keep unpublished artwork private. Use
    `update ID --cover FILE_ID` to select a cover.
 5. Keep each successful upload receipt. If a request fails, stop the batch
    and reconcile with `show ID` or `search` before retrying. A lost response
-   can hide a successful write. Verify final metadata, file counts, stage and
+   can hide a successful write. After a finalize error, check
+   `GET /uploads/{session_id}` with the same key and retry finalization on
+   that session if needed. Never share signed URLs.
+   Verify final metadata, file counts, stage and
    cover with `show ID` and report unresolved items.
