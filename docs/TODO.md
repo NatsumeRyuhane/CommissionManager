@@ -69,7 +69,8 @@
 - [x] Interaction polish: covers fade in once painted, gallery tiles rise in as they
   scroll into view, stale results dim while filters refetch, filtered "no matches"
   empty state with reset, top bar floats as a frosted card that outdents past the
-  content gutter, lifts on scroll and carries the breadcrumb trail, laid out in
+  content gutter, lets artwork scroll behind it to the viewport edge, and
+  carries the breadcrumb trail, laid out in
   context/tools/account zones that give way by usage priority, commission
   detail page laid out as resting cards, eased hover states, consistent keyboard
   focus rings, softer field focus
@@ -96,9 +97,10 @@
 - [x] Backend settings/admin surface:
   - [x] Site title setting
   - [x] Visibility preset settings + stage defaults
+  - [x] Save the stage template and original download permission in the same transaction as visibility rules
   - [x] Webhook endpoint config CRUD (delivery worker remains below)
   - [x] Storage config summary endpoint (env-driven, read-only)
-- [x] Settings (admin): frontend UI for site title, API keys, visibility presets, and storage config
+- [x] Settings (admin): frontend UI for site title, API keys, visibility defaults, and storage config
 - [ ] Settings (admin): frontend UI for webhooks (excluded from this round)
 - [x] Backend visibility/privacy: global preset -> per-commission -> per-stage -> per-file
   precedence, public metadata redaction, public lifecycle stage/file omission, raw-file privacy,
@@ -176,8 +178,14 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Public and Private appear side by side for global and per-stage defaults, with native
+    keyboard navigation and a compact phone layout.
+  - Visibility shows the effective default controls without conflicting preset cards. A sticky
+    save bar reports pending edits, validation errors and save results, with discard and retry.
+  - Settings → Site saves only the title. Visibility groups stage names, order and access
+    with download permissions. Stored stage notes are preserved without editable note fields.
   - Site-level stage template: `app_settings.default_stage_names` (comma-separated, display
-    order, first = topmost), editable under Settings → Site; `POST /commissions` applies it
+    order, first = topmost), editable under Settings → Visibility; `POST /commissions` applies it
     when `node_names` is omitted (explicit `[]` still opts out)
   - "+ New" creates an Untitled commission from the template and lands directly on the edit
     page; the separate create form and `/commissions/new` route are gone (EditPage is
@@ -199,7 +207,7 @@
     format); rating chip replaced by tile border color (mature = yellow, adult = red,
     general = neutral) with capitalized rating text in the filter popover and detail
     page; phone-size viewports render covers with no overlays at all
-  - Original-download gate: `app_settings.allow_public_original_download` (Settings → Site
+  - Original-download gate: `app_settings.allow_public_original_download` (Settings → Visibility
     toggle, default on); when off, `/files/{id}/raw` and lossless `format=png` derivatives
     require write access — visitors get lossy (jpeg/webp) derivatives only, the viewer hides
     "Original" and saves jpeg for png sources. GIFs are exempt in all circumstances: re-encodes

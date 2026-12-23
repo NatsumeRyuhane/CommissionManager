@@ -196,6 +196,40 @@ def test_visibility_settings_are_admin_only_and_patchable(admin_client: TestClie
     ] == "private"
 
 
+def test_visibility_saves_template_and_download_permission_together(admin_client: TestClient):
+    url = "/api/v1/settings/visibility"
+    changes = {
+        "default_stage_names": ["  Final  ", "Draft"],
+        "allow_public_original_download": False,
+        "stage_defaults": [
+            {"stage_name": "Final", "visibility": "public", "position": 4, "note": "Keep this"},
+            {"stage_name": "Draft", "visibility": "private", "position": 5},
+        ],
+    }
+    result = admin_client.patch(url, json=changes)
+    assert result.status_code == 200, result.text
+    saved = result.json()
+    assert saved["default_stage_names"] == ["Final", "Draft"]
+    assert saved["allow_public_original_download"] is False
+    final = next(r for r in saved["stage_defaults"] if r["stage_name"] == "Final")
+    assert final["note"] == "Keep this"
+
+    # Reject invalid templates and roll back changes if a later stage fails.
+    before = admin_client.get(url).json()
+    for invalid in (
+        {"default_stage_names": ["Final, Draft"]},
+        {"default_stage_names": [], "stage_defaults": [{"stage_name": " ", "visibility": "public"}]},
+    ):
+        rejected = admin_client.patch(url, json={"allow_public_original_download": True, **invalid})
+        assert rejected.status_code == 422, rejected.text
+        assert admin_client.get(url).json() == before
+
+    admin_client.patch("/api/v1/settings/site", json={"site_title": "Gallery"})
+    site = admin_client.get("/api/v1/settings/site").json()
+    assert site["default_stage_names"] == ["Final", "Draft"]
+    assert site["allow_public_original_download"] is False
+
+
 def test_storage_settings_are_read_only_environment_summary(admin_client: TestClient):
     res = admin_client.get("/api/v1/settings/storage")
     assert res.status_code == 200

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Copy, Plus, X } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Copy, Eye, EyeOff, Plus, X } from "lucide-react";
 
 import { api } from "../api/client";
 import type {
@@ -8,8 +8,8 @@ import type {
   StorageSettings,
   Visibility,
   VisibilityFieldKey,
-  VisibilityPreset,
   VisibilitySettings,
+  VisibilitySettingsUpdate,
 } from "../api/types";
 import { ArtistsPanel } from "../components/ArtistsPanel";
 import { Chip } from "../components/Chip";
@@ -41,24 +41,6 @@ const FIELD_ROWS: { key: VisibilityFieldKey; label: string; note?: string }[] = 
   { key: "price", label: "Price", note: "usually private" },
 ];
 
-const PRESETS: { value: VisibilityPreset; label: string; desc: string }[] = [
-  {
-    value: "public_by_default",
-    label: "Public by default",
-    desc: "New commissions appear publicly unless a narrower override is set.",
-  },
-  {
-    value: "private_by_default",
-    label: "Private by default",
-    desc: "New commissions stay hidden until explicitly released.",
-  },
-  {
-    value: "custom",
-    label: "Custom",
-    desc: "Use the field and stage defaults below as the source of truth.",
-  },
-];
-
 /**
  * Render the admin settings page with tabbed controls for site, API keys, visibility, storage, taxonomy, artists, and exports.
  *
@@ -71,7 +53,12 @@ export function SettingsPage() {
   const [tab, setTab] = useState<Tab>("site");
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [site, setSite] = useState<SiteSettings | null>(null);
-  const [visibility, setVisibility] = useState<VisibilitySettings | null>(null);
+  const [savedVisibility, setSavedVisibility] = useState<VisibilitySettings | null>(null);
+  const [visibilityDraft, setVisibilityDraft] = useState<VisibilitySettings | null>(null);
+  const visibility = visibilityDraft ?? savedVisibility;
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  const [showSaved, setShowSaved] = useState(false);
+  const [stageDraft, setStageDraft] = useState<StageRow[] | null>(null);
   const [storage, setStorage] = useState<StorageSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -93,7 +80,11 @@ export function SettingsPage() {
       ]);
       setKeys(nextKeys);
       setSite(nextSite);
-      setVisibility(nextVisibility);
+      setSavedVisibility(nextVisibility);
+      setVisibilityDraft(null);
+      setVisibilityError(null);
+      setShowSaved(false);
+      setStageDraft(null);
       setStorage(nextStorage);
     } catch (e) {
       setError(String(e));
@@ -107,6 +98,24 @@ export function SettingsPage() {
     // reload is intentionally not a dependency; it closes over the current auth state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, isAdmin]);
+
+  useEffect(() => {
+    if (!showSaved) return;
+    const timer = window.setTimeout(() => setShowSaved(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [showSaved]);
+
+  const visibilityPatch = useMemo(
+    () => savedVisibility && visibility
+      ? visibilityChanges(savedVisibility, visibility, stageDraft)
+      : {},
+    [savedVisibility, visibility, stageDraft],
+  );
+
+  function clearVisibilityFeedback() {
+    setVisibilityError(null);
+    setShowSaved(false);
+  }
 
   if (!authLoading && !isAdmin) {
     return (
@@ -182,47 +191,16 @@ export function SettingsPage() {
         <main className="settings-content">
           {loading && <div className="mono-sm muted">Loading settings…</div>}
           {error && <div className="error-text">{error}</div>}
-          {!loading && !error && tab === "site" && site && visibility && (
+          {!loading && !error && tab === "site" && site && (
             <SitePanel
               site={site}
-              visibility={visibility}
               busy={saving}
               onChange={setSite}
-              onSave={async (rows) => {
+              onSave={async () => {
                 setSaving(true);
                 setError(null);
                 try {
-                  const cleaned = rows
-                    .map((row) => ({ ...row, stage_name: row.stage_name.trim() }))
-                    .filter((row) => row.stage_name);
-                  // one editor, two stores: ordered names feed the site stage
-                  // template, the full rows feed the visibility stage defaults
-                  const previousStageNames = site.default_stage_names;
-                  const nextSite = await api.updateSiteSettings({
-                    site_title: site.site_title,
-                    default_stage_names: cleaned.map((row) => row.stage_name),
-                    allow_public_original_download: site.allow_public_original_download,
-                  });
-                  let nextVisibility;
-                  try {
-                    nextVisibility = await api.updateVisibilitySettings({
-                      stage_defaults: cleaned.map((row, index) => ({
-                        stage_name: row.stage_name,
-                        visibility: row.visibility,
-                        position: index,
-                        note: row.note || null,
-                      })),
-                    });
-                  } catch (visibilityError) {
-                    // keep the two stores in step: revert the template before
-                    // surfacing the error (best effort — the revert may fail too)
-                    await api
-                      .updateSiteSettings({ default_stage_names: previousStageNames })
-                      .catch(() => undefined);
-                    throw visibilityError;
-                  }
-                  setSite(nextSite);
-                  setVisibility(nextVisibility);
+                  setSite(await api.updateSiteSettings({ site_title: site.site_title }));
                 } catch (e) {
                   setError(String(e));
                 } finally {
@@ -258,25 +236,37 @@ export function SettingsPage() {
               }}
             />
           )}
-          {!loading && !error && tab === "visibility" && visibility && (
+          {!loading && !error && tab === "visibility" && visibility && savedVisibility && (
             <VisibilityPanel
               value={visibility}
               busy={saving}
-              onChange={setVisibility}
+              dirty={Object.keys(visibilityPatch).length > 0}
+              saved={showSaved}
+              saveError={visibilityError}
+              onChange={(next) => {
+                clearVisibilityFeedback();
+                setVisibilityDraft(next);
+              }}
+              stageDraft={stageDraft}
+              setStageDraft={(next) => {
+                clearVisibilityFeedback();
+                setStageDraft(next);
+              }}
+              onDiscard={() => {
+                clearVisibilityFeedback();
+                setStageDraft(null);
+                setVisibilityDraft(null);
+              }}
               onSave={async () => {
                 setSaving(true);
-                setError(null);
+                clearVisibilityFeedback();
                 try {
-                  // stage defaults are managed from the Site tab's stage editor
-                  const body = {
-                    preset: visibility.preset,
-                    default_commission_visibility: visibility.default_commission_visibility,
-                    default_stage_visibility: visibility.default_stage_visibility,
-                    fields: visibility.fields,
-                  };
-                  setVisibility(await api.updateVisibilitySettings(body));
+                  setSavedVisibility(await api.updateVisibilitySettings(visibilityPatch));
+                  setVisibilityDraft(null);
+                  setStageDraft(null);
+                  setShowSaved(true);
                 } catch (e) {
-                  setError(String(e));
+                  setVisibilityError(String(e));
                 } finally {
                   setSaving(false);
                 }
@@ -340,7 +330,7 @@ interface StageRow {
   id: string;
   stage_name: string;
   visibility: Visibility;
-  note: string;
+  note: string | null;
 }
 
 const newRowId = () =>
@@ -348,87 +338,76 @@ const newRowId = () =>
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
-/** The single stage editor drives both stores, so its initial state merges
- *  them: template names in order (visibility/note from the matching stage
- *  default), then any leftover stage defaults that weren't in the template. */
-function mergeStageRows(site: SiteSettings, visibility: VisibilitySettings): StageRow[] {
-  const byName = new Map(
-    visibility.stage_defaults.map((row) => [row.stage_name.toLowerCase(), row]),
-  );
-  const rows: StageRow[] = site.default_stage_names.map((name) => {
+function templateRows(value: VisibilitySettings): StageRow[] {
+  const byName = new Map(value.stage_defaults.map((row) => [row.stage_name.toLowerCase(), row]));
+  return value.default_stage_names.map((name) => {
     const match = byName.get(name.toLowerCase());
-    if (match) byName.delete(name.toLowerCase());
     return {
       id: newRowId(),
       stage_name: name,
-      visibility: match?.visibility ?? visibility.default_stage_visibility,
-      note: match?.note ?? "",
+      visibility: match?.visibility ?? value.default_stage_visibility,
+      note: match?.note ?? null,
     };
   });
-  for (const row of byName.values()) {
-    rows.push({
-      id: newRowId(),
-      stage_name: row.stage_name,
-      visibility: row.visibility,
-      note: row.note ?? "",
-    });
+}
+
+function visibilityChanges(
+  saved: VisibilitySettings,
+  value: VisibilitySettings,
+  rows: StageRow[] | null,
+): VisibilitySettingsUpdate {
+  const patch: VisibilitySettingsUpdate = {};
+  if (value.default_commission_visibility !== saved.default_commission_visibility) {
+    patch.default_commission_visibility = value.default_commission_visibility;
   }
-  return rows;
+  if (value.default_stage_visibility !== saved.default_stage_visibility) {
+    patch.default_stage_visibility = value.default_stage_visibility;
+  }
+  if (value.allow_public_original_download !== saved.allow_public_original_download) {
+    patch.allow_public_original_download = value.allow_public_original_download;
+  }
+  for (const { key } of FIELD_ROWS) {
+    if (value.fields[key] !== saved.fields[key]) {
+      patch.fields ??= {};
+      patch.fields[key] = value.fields[key];
+    }
+  }
+  if (!rows) return patch;
+  const original = templateRows(saved);
+  if (rows.length === original.length && rows.every((row, i) =>
+    row.stage_name === original[i].stage_name && row.visibility === original[i].visibility
+  )) return patch;
+
+  const stages = rows
+    .map((row) => ({ ...row, stage_name: row.stage_name.trim() }))
+    .filter((row) => row.stage_name);
+  const names = stages.map((row) => row.stage_name);
+  // The API also returns named rules outside the creation template. Preserve
+  // those rules without adding their stages to every new commission.
+  const template = new Set(names.map((name) => name.toLowerCase()));
+  const otherRules = value.stage_defaults.filter(
+    (row) => !template.has(row.stage_name.toLowerCase()),
+  );
+  return {
+    ...patch,
+    default_stage_names: names,
+    stage_defaults: [...stages, ...otherRules].map(({ stage_name, visibility, note }, position) => ({
+      stage_name, visibility, note, position,
+    })),
+  };
 }
 
 function SitePanel({
   site,
-  visibility,
   busy,
   onChange,
   onSave,
 }: {
   site: SiteSettings;
-  visibility: VisibilitySettings;
   busy: boolean;
   onChange: (next: SiteSettings) => void;
-  onSave: (rows: StageRow[]) => void;
+  onSave: () => void;
 }) {
-  const [rows, setRows] = useState<StageRow[]>(() => mergeStageRows(site, visibility));
-  const [newStage, setNewStage] = useState("");
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-
-  // re-derive the editor from the canonical server state after a save;
-  // keying on updated_at (not the objects) keeps in-progress edits to other
-  // fields from resetting the rows on every keystroke
-  useEffect(() => {
-    setRows(mergeStageRows(site, visibility));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site.updated_at, visibility.updated_at]);
-
-  const names = rows.map((row) => row.stage_name.trim()).filter(Boolean);
-  const hasDuplicates = new Set(names.map((name) => name.toLowerCase())).size !== names.length;
-  // an empty template is valid: new commissions then start stage-less
-  const canSave = !busy && Boolean(site.site_title.trim()) && !hasDuplicates;
-
-  function setRow(index: number, patch: Partial<StageRow>) {
-    setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  }
-
-  function addRow() {
-    const name = newStage.trim();
-    if (!name) return;
-    setRows([
-      ...rows,
-      { id: newRowId(), stage_name: name, visibility: visibility.default_stage_visibility, note: "" },
-    ]);
-    setNewStage("");
-  }
-
-  function reorder(from: number, to: number) {
-    if (from === to) return;
-    const next = [...rows];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    setRows(next);
-  }
-
   return (
     <section>
       <div className="settings-heading">
@@ -438,7 +417,7 @@ function SitePanel({
             {site.updated_at ? `Updated ${site.updated_at.slice(0, 10)}` : "Default settings"}
           </div>
         </div>
-        <button className="btn primary" disabled={!canSave} onClick={() => onSave(rows)}>
+        <button className="btn primary" disabled={busy || !site.site_title.trim()} onClick={onSave}>
           {busy ? "Saving…" : "Save site"}
         </button>
       </div>
@@ -455,137 +434,6 @@ function SitePanel({
             maxLength={120}
           />
         </label>
-      </div>
-
-      <div className="settings-panel">
-        <div className="settings-panel-title">Default lifecycle stages</div>
-        <div className="mono-sm muted" style={{ marginBottom: 12 }}>
-          Applied when a commission is created; the first stage renders topmost. Each
-          stage&apos;s visibility is the default for stages of that name.
-        </div>
-        <div className="row gap-8" style={{ marginBottom: 12 }}>
-          <input
-            className="field"
-            style={{ maxWidth: 280 }}
-            placeholder="New stage name (e.g. Lineart)"
-            value={newStage}
-            onChange={(e) => setNewStage(e.target.value.replace(/,/g, ""))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addRow();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="btn sm"
-            onClick={addRow}
-            disabled={busy || !newStage.trim()}
-          >
-            <Plus />
-            Add stage
-          </button>
-        </div>
-        <div className="stage-default-list">
-          {rows.length === 0 && (
-            <div className="mono-sm muted">No stages — new commissions start empty.</div>
-          )}
-          {rows.map((row, index) => (
-            <div
-              key={row.id}
-              className={`stage-default-row${dropIndex === index ? " reorder-target" : ""}`}
-              onDragOver={(e) => {
-                if (!Array.from(e.dataTransfer.types).includes(STAGE_ROW_DRAG_TYPE)) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-                setDropIndex(index);
-              }}
-              onDragLeave={() => setDropIndex((current) => (current === index ? null : current))}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDropIndex(null);
-                if (dragIndex !== null) reorder(dragIndex, index);
-                setDragIndex(null);
-              }}
-            >
-              <button
-                type="button"
-                className="lifecycle-stage-handle"
-                draggable={!busy}
-                disabled={busy}
-                title="Drag to reorder stage"
-                aria-label={`Drag ${row.stage_name || "stage"} to reorder`}
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(STAGE_ROW_DRAG_TYPE, String(index));
-                  e.dataTransfer.effectAllowed = "move";
-                  setDragIndex(index);
-                }}
-                onDragEnd={() => {
-                  setDragIndex(null);
-                  setDropIndex(null);
-                }}
-              >
-                <span className="lifecycle-stage-handle-dots" aria-hidden="true" />
-              </button>
-              <input
-                className="field"
-                value={row.stage_name}
-                placeholder="Delivered"
-                // commas would split the stored template back into stages
-                onChange={(e) => setRow(index, { stage_name: e.target.value.replace(/,/g, "") })}
-              />
-              <select
-                className="field"
-                value={row.visibility}
-                onChange={(e) => setRow(index, { visibility: e.target.value as Visibility })}
-              >
-                <option value="public">Public</option>
-                <option value="private">Private</option>
-              </select>
-              <input
-                className="field"
-                value={row.note}
-                onChange={(e) => setRow(index, { note: e.target.value })}
-                placeholder="note"
-              />
-              <button
-                className="btn sm danger"
-                disabled={busy}
-                onClick={() => setRows(rows.filter((_, i) => i !== index))}
-                title="Remove stage"
-                aria-label="Remove stage"
-              >
-                <X />
-              </button>
-            </div>
-          ))}
-        </div>
-        {hasDuplicates && (
-          <div className="error-text" style={{ marginTop: 8 }}>
-            Stage names must be unique.
-          </div>
-        )}
-      </div>
-
-      <div className="settings-panel">
-        <div className="settings-panel-title">Downloads</div>
-        <div className="settings-list">
-          <div className="settings-list-row">
-            <div>
-              <strong>Allow original downloads</strong>
-              <span className="mono-sm muted">
-                {" "}
-                · when off, visitors only get resampled lossy image variants
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={site.allow_public_original_download}
-              onChange={(next) => onChange({ ...site, allow_public_original_download: next })}
-              label="Allow visitors to download original files"
-            />
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -732,107 +580,306 @@ function ApiKeysPanel({
 
 function VisibilityPanel({
   value,
+  stageDraft,
+  setStageDraft: setRows,
+  dirty,
+  saved,
+  saveError,
+  onDiscard,
   busy,
   onChange,
   onSave,
 }: {
   value: VisibilitySettings;
+  stageDraft: StageRow[] | null;
+  setStageDraft: (rows: StageRow[]) => void;
+  dirty: boolean;
+  saved: boolean;
+  saveError: string | null;
+  onDiscard: () => void;
   busy: boolean;
   onChange: (next: VisibilitySettings) => void;
   onSave: () => void;
 }) {
+  const initialRows = useMemo(
+    () => templateRows(value),
+    [value.default_stage_names, value.stage_defaults, value.default_stage_visibility],
+  );
+  const rows = stageDraft ?? initialRows;
+  const [newStage, setNewStage] = useState("");
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+
+  const names = rows.map((row) => row.stage_name.trim());
+  const stageError = names.includes("")
+    ? "Name the empty stage or remove it."
+    : new Set(names.map((name) => name.toLowerCase())).size !== names.length
+      ? "Stage names must be unique."
+      : names.join(", ").length > 500
+        ? "Stage names together must fit in 500 characters."
+        : null;
+
+  function setRow(index: number, patch: Partial<StageRow>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+
+  function addRow() {
+    const name = newStage.trim();
+    if (!name || busy) return;
+    const existing = value.stage_defaults.find(
+      (row) => row.stage_name.toLowerCase() === name.toLowerCase(),
+    );
+    setRows([
+      ...rows,
+      {
+        id: newRowId(),
+        stage_name: name,
+        visibility: existing?.visibility ?? value.default_stage_visibility,
+        note: existing?.note ?? null,
+      },
+    ]);
+    setNewStage("");
+  }
+
+  function reorder(from: number, to: number) {
+    if (from === to) return;
+    const next = [...rows];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setRows(next);
+  }
+
   function setField(field: VisibilityFieldKey, next: boolean) {
     onChange({ ...value, fields: { ...value.fields, [field]: next } });
   }
 
   return (
-    <section>
-      <div className="settings-heading">
-        <div>
+    <section className="visibility-settings">
+      <fieldset disabled={busy}>
+        <div className="settings-heading">
           <h1>Visibility</h1>
-          <div className="mono-sm muted">Global defaults; commission, stage, and file overrides win later.</div>
         </div>
-        <button className="btn primary" disabled={busy} onClick={onSave}>
-          {busy ? "Saving…" : "Save presets"}
-        </button>
-      </div>
 
-      <div className="settings-panel">
-        <div className="settings-panel-title">Default preset</div>
-        <div className="preset-grid">
-          {PRESETS.map((preset) => (
+        <div className="settings-panel">
+          <div className="settings-panel-title">Default visibility</div>
+          <p className="settings-help">
+            These defaults also apply to existing work without an override. Private commissions stay
+            hidden even when a stage is public.
+          </p>
+          <div className="settings-list">
+            <VisibilityChoice
+              showLabel
+              label="Commissions"
+              value={value.default_commission_visibility}
+              onChange={(next) => onChange({ ...value, default_commission_visibility: next })}
+            />
+            <VisibilityChoice
+              showLabel
+              label="Stages without a named rule"
+              value={value.default_stage_visibility}
+              onChange={(next) => onChange({ ...value, default_stage_visibility: next })}
+            />
+          </div>
+        </div>
+
+        <div className="settings-panel">
+          <div className="settings-panel-title">Default lifecycle stages</div>
+          <p className="settings-help">
+            New commissions start with these stages in this order. Visibility applies to all stages
+            with the same name unless overridden.
+          </p>
+          <div className="row gap-8" style={{ marginBottom: 12 }}>
+            <input
+              className="field"
+              style={{ maxWidth: 280, minWidth: 0 }}
+              aria-label="New stage name"
+              placeholder="New stage name"
+              value={newStage}
+              onChange={(e) => setNewStage(e.target.value.replace(/,/g, ""))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addRow();
+                }
+              }}
+            />
             <button
               type="button"
-              key={preset.value}
-              className={`preset-option ${value.preset === preset.value ? "active" : ""}`}
-              onClick={() => onChange({ ...value, preset: preset.value })}
+              className="btn sm"
+              onClick={addRow}
+              disabled={busy || !newStage.trim()}
             >
-              <span className="radio-dot" />
-              <strong>{preset.label}</strong>
-              <span>{preset.desc}</span>
+              <Plus />
+              Add stage
             </button>
-          ))}
+          </div>
+          <div className="stage-default-list">
+            {rows.length === 0 && (
+              <div className="mono-sm muted">No stages — new commissions start empty.</div>
+            )}
+            {rows.map((row, index) => (
+              <div
+                key={row.id}
+                className={`stage-default-row${dropIndex === index ? " reorder-target" : ""}`}
+                onDragOver={(e) => {
+                  if (!Array.from(e.dataTransfer.types).includes(STAGE_ROW_DRAG_TYPE)) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  setDropIndex(index);
+                }}
+                onDragLeave={() => setDropIndex((current) => (current === index ? null : current))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropIndex(null);
+                  if (dragIndex !== null) reorder(dragIndex, index);
+                  setDragIndex(null);
+                }}
+              >
+                <button
+                  type="button"
+                  className="lifecycle-stage-handle"
+                  draggable={!busy}
+                  disabled={busy}
+                  title="Drag to reorder stage"
+                  aria-label={`Drag ${row.stage_name || "stage"} to reorder`}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData(STAGE_ROW_DRAG_TYPE, String(index));
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragIndex(index);
+                  }}
+                  onDragEnd={() => {
+                    setDragIndex(null);
+                    setDropIndex(null);
+                  }}
+                >
+                  <span className="lifecycle-stage-handle-dots" aria-hidden="true" />
+                </button>
+                <input
+                  className="field"
+                  aria-label={`Stage ${index + 1} name`}
+                  value={row.stage_name}
+                  placeholder="Stage name"
+                  // commas would split the stored template back into stages
+                  onChange={(e) => setRow(index, { stage_name: e.target.value.replace(/,/g, "") })}
+                />
+                <VisibilityChoice
+                  label={`Visibility for ${row.stage_name || "stage " + (index + 1)}`}
+                  value={row.visibility}
+                  onChange={(visibility) => setRow(index, { visibility })}
+                />
+                <button
+                  className="btn sm danger"
+                  disabled={busy}
+                  onClick={() => setRows(rows.filter((_, i) => i !== index))}
+                  title="Remove stage"
+                  aria-label={`Remove ${row.stage_name || "stage " + (index + 1)}`}
+                >
+                  <X />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="settings-form-grid two">
-          <SelectVisibility
-            label="Default commission visibility"
-            value={value.default_commission_visibility}
-            onChange={(next) => onChange({ ...value, default_commission_visibility: next })}
-          />
-          <SelectVisibility
-            label="Default stage visibility"
-            value={value.default_stage_visibility}
-            onChange={(next) => onChange({ ...value, default_stage_visibility: next })}
-          />
-        </div>
-      </div>
 
-      <div className="settings-panel">
-        <div className="settings-panel-title">Field defaults</div>
-        <div className="settings-list">
-          {FIELD_ROWS.map((row) => (
-            <div className="settings-list-row" key={row.key}>
+        <div className="settings-panel">
+          <div className="settings-panel-title">Downloads</div>
+          <div className="settings-list">
+            <div className="settings-list-row">
               <div>
-                <strong>{row.label}</strong>
-                {row.note && <span className="mono-sm muted"> · {row.note}</span>}
+                <strong>Allow original downloads</strong>
+                <div className="settings-help">
+                  When off, visitors get compressed images. GIFs stay in their original format.
+                </div>
               </div>
               <ToggleSwitch
-                checked={value.fields[row.key]}
-                onChange={(next) => setField(row.key, next)}
-                label={`${row.label} public`}
+                checked={value.allow_public_original_download}
+                onChange={(next) => onChange({ ...value, allow_public_original_download: next })}
+                label="Allow visitors to download original files"
               />
             </div>
-          ))}
+          </div>
         </div>
-      </div>
 
-      <div className="settings-note">
-        <strong>Precedence:</strong> global preset → commission override → stage override → file override.
-        Per-stage defaults (template order and visibility) are managed under Site → Default
-        lifecycle stages.
-      </div>
+        <div className="settings-panel">
+          <div className="settings-panel-title">Public fields</div>
+          <div className="settings-list">
+            {FIELD_ROWS.map((row) => (
+              <div className="settings-list-row" key={row.key}>
+                <div>
+                  <strong>{row.label}</strong>
+                  {row.note && <span className="mono-sm muted"> · {row.note}</span>}
+                </div>
+                <ToggleSwitch
+                  checked={value.fields[row.key]}
+                  onChange={(next) => setField(row.key, next)}
+                  label={`${row.label} public`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </fieldset>
+      {(dirty || saved || saveError) && (
+        <div className="settings-save-bar">
+          {stageError || saveError ? (
+            <span className="error-text" role="alert">{stageError || saveError}</span>
+          ) : (
+            <span role="status">{saved ? "Visibility saved" : busy ? "Saving…" : "Unsaved changes"}</span>
+          )}
+          {dirty && (
+            <div className="row gap-8">
+              <button className="btn" disabled={busy} onClick={onDiscard}>Discard</button>
+              <button className="btn primary" disabled={busy || !!stageError} onClick={onSave}>
+                {busy ? "Saving…" : saveError ? "Retry save" : "Save visibility"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
-function SelectVisibility({
+function VisibilityChoice({
   label,
+  showLabel = false,
   value,
   onChange,
 }: {
   label: string;
+  showLabel?: boolean;
   value: Visibility;
   onChange: (value: Visibility) => void;
 }) {
-  return (
-    <label>
-      <span className="label">{label}</span>
-      <select className="field" value={value} onChange={(e) => onChange(e.target.value as Visibility)}>
-        <option value="public">Public</option>
-        <option value="private">Private</option>
-      </select>
-    </label>
+  const name = useId();
+  const choices = (
+    <div className="visibility-choice" role="radiogroup" aria-label={label}>
+      {(["public", "private"] as const).map((option) => {
+        const Icon = option === "public" ? Eye : EyeOff;
+        return (
+          <label key={option}>
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            <span>
+              <Icon size={14} aria-hidden="true" />
+              {option === "public" ? "Public" : "Private"}
+            </span>
+          </label>
+        );
+      })}
+    </div>
   );
+  return showLabel ? (
+    <div className="settings-list-row">
+      <strong>{label}</strong>
+      {choices}
+    </div>
+  ) : choices;
 }
 
 function StoragePanel({

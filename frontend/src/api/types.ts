@@ -200,6 +200,8 @@ export interface VisibilityStageDefault {
 }
 
 export interface VisibilitySettings {
+  default_stage_names: string[];
+  allow_public_original_download: boolean;
   preset: VisibilityPreset;
   default_commission_visibility: Visibility;
   default_stage_visibility: Visibility;
@@ -209,6 +211,8 @@ export interface VisibilitySettings {
 }
 
 export interface VisibilitySettingsUpdate {
+  default_stage_names?: string[] | null;
+  allow_public_original_download?: boolean | null;
   preset?: VisibilityPreset | null;
   default_commission_visibility?: Visibility | null;
   default_stage_visibility?: Visibility | null;

@@ -470,6 +470,8 @@ class VisibilityStageDefaultOut(VisibilityStageDefaultIn):
 
 
 class VisibilitySettingsOut(BaseModel):
+    default_stage_names: list[str]
+    allow_public_original_download: bool
     preset: VisibilityPreset
     default_commission_visibility: Visibility
     default_stage_visibility: Visibility
@@ -478,37 +480,10 @@ class VisibilitySettingsOut(BaseModel):
     updated_at: datetime | None = None
 
 
-class VisibilitySettingsUpdate(BaseModel):
-    preset: VisibilityPreset | None = None
-    default_commission_visibility: Visibility | None = None
-    default_stage_visibility: Visibility | None = None
-    fields: VisibilityFieldDefaultsPatch | None = None
-    stage_defaults: list[VisibilityStageDefaultIn] | None = None
-
-
-class SiteSettingsOut(BaseModel):
-    site_title: str
-    default_stage_names: list[str]
-    allow_public_original_download: bool
-    allow_direct_upload: bool
-    updated_at: datetime | None = None
-
-
-class SiteSettingsUpdate(BaseModel):
-    site_title: str | None = Field(default=None, max_length=120)
+class _SharedSettingsUpdate(BaseModel):
+    # Keep the original site PATCH compatible with older clients.
     default_stage_names: list[str] | None = None
     allow_public_original_download: bool | None = None
-    allow_direct_upload: bool | None = None
-
-    @field_validator("site_title")
-    @classmethod
-    def site_title_must_not_be_empty(cls, title: str | None) -> str | None:
-        if title is None:
-            return None
-        title = title.strip()
-        if not title:
-            raise ValueError("site_title must not be empty")
-        return title
 
     @field_validator("default_stage_names")
     @classmethod
@@ -524,6 +499,37 @@ class SiteSettingsUpdate(BaseModel):
         if sum(len(name) for name in cleaned) + 2 * max(0, len(cleaned) - 1) > 500:
             raise ValueError("default_stage_names is too long")
         return cleaned
+
+
+class VisibilitySettingsUpdate(_SharedSettingsUpdate):
+    preset: VisibilityPreset | None = None
+    default_commission_visibility: Visibility | None = None
+    default_stage_visibility: Visibility | None = None
+    fields: VisibilityFieldDefaultsPatch | None = None
+    stage_defaults: list[VisibilityStageDefaultIn] | None = None
+
+
+class SiteSettingsOut(BaseModel):
+    site_title: str
+    default_stage_names: list[str]
+    allow_public_original_download: bool
+    allow_direct_upload: bool
+    updated_at: datetime | None = None
+
+
+class SiteSettingsUpdate(_SharedSettingsUpdate):
+    site_title: str | None = Field(default=None, max_length=120)
+    allow_direct_upload: bool | None = None
+
+    @field_validator("site_title")
+    @classmethod
+    def site_title_must_not_be_empty(cls, title: str | None) -> str | None:
+        if title is None:
+            return None
+        title = title.strip()
+        if not title:
+            raise ValueError("site_title must not be empty")
+        return title
 
 
 class VisibilityFieldState(BaseModel):
