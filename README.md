@@ -47,8 +47,11 @@ uv run --project backend python backend/agent.py duplicates ~/Desktop/1
 ```
 
 The client verifies the key before saving it with the site origin in
-`~/.config/commission-manager/agent.json` (owner-only, plaintext). Alternatively
-supply both `CMGR_AGENT_URL` and `CMGR_AGENT_KEY` through your environment.
+`~/.config/commission-manager/agent.json` in plaintext. On POSIX systems,
+the client creates the file with mode `0600` and rejects group or other access.
+On Windows, restrict the folder and file to your account using the Security
+tab in Properties. The client does not check Windows access control lists.
+Alternatively, supply both `CMGR_AGENT_URL` and `CMGR_AGENT_KEY` through your environment.
 Revoke the key in Settings when finished. Write keys have broad edit access.
 
 `duplicates` reads the database export in memory and checks local files and

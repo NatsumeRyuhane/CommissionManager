@@ -26,6 +26,8 @@
   private commission creation, metadata edits, direct S3 or proxied uploads with
   batch preflight and per-file revalidation, and read-only duplicate checks
   against the gallery and within a local batch
+- [x] Saved agent credentials load on Windows with filesystem ACLs and
+  retain owner-only mode checks on POSIX
 - [x] REST API v1:
   - [x] `commissions` CRUD (+ metadata, labels, characters, artists)
   - [x] `commissions/{id}/files`, `/images?visibility=`

@@ -62,7 +62,7 @@ def configured_client():
         return connect(url, key)
     if not CONFIG.exists():
         raise ValueError("Run configure with the site origin first.")
-    if CONFIG.stat().st_mode & 0o077:
+    if os.name == "posix" and CONFIG.stat().st_mode & 0o077:
         raise ValueError(f"Restrict {CONFIG} to the owner (chmod 600).")
     config = json.loads(CONFIG.read_text())
     return connect(config["url"], config["key"])

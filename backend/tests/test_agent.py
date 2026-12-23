@@ -1,5 +1,6 @@
 import hashlib
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -69,7 +70,8 @@ def test_configuration(tmp_path, monkeypatch):
     monkeypatch.setattr(agent.getpass, "getpass", lambda _: "cmgr_dummy")
     monkeypatch.setattr(agent, "check_key", lambda _: {"can_write": True})
     agent.configure("https://gallery.example")
-    assert config.stat().st_mode & 0o777 == 0o600
+    if agent.os.name == "posix":
+        assert config.stat().st_mode & 0o777 == 0o600
     with agent.configured_client() as client:
         assert str(client.base_url) == "https://gallery.example/api/v1/"
         assert not client.follow_redirects
@@ -82,6 +84,21 @@ def test_configuration(tmp_path, monkeypatch):
     monkeypatch.setenv("CMGR_AGENT_URL", "https://other.example")
     with pytest.raises(ValueError, match="together"):
         agent.configured_client()
+
+
+def test_config_mode_check_is_posix_only(tmp_path, monkeypatch):
+    config = tmp_path / "agent.json"
+    config.write_text(json.dumps({"url": "https://gallery.example", "key": "cmgr_dummy"}))
+    config.chmod(0o666)
+    monkeypatch.setattr(agent, "CONFIG", config)
+    # Simulate each platform without changing the OS seen by pathlib or pytest.
+    platform = SimpleNamespace(name="posix", getenv=lambda name: None)
+    monkeypatch.setattr(agent, "os", platform)
+    with pytest.raises(ValueError, match="chmod 600"):
+        agent.configured_client()
+    platform.name = "nt"
+    with agent.configured_client() as client:
+        assert client.headers["X-API-Key"] == "cmgr_dummy"
 
 
 @pytest.mark.parametrize("url", ["http://gallery.example", "https://user@host", "https://host/api"])
