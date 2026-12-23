@@ -262,6 +262,15 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   visibility: hidden;
 }
+.topbar.layout-title-line .topbar-trail,
+.topbar.layout-title-line .topbar-meta {
+  flex-wrap: wrap;
+}
+.topbar.layout-title-line .topbar-meta {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .topbar.layout-stacked .topbar-tools,
 .topbar.layout-title-line .topbar-tools { flex-wrap: wrap; }
 

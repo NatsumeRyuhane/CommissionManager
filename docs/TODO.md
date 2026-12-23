@@ -116,7 +116,8 @@
   - Still to do: drag-to-reorder of sets and tiles from the UI (backend endpoints exist),
     typeahead/picker `has_page` marker.
 - [x] Artist management: multi-platform handles, paste-to-match, no-match resolve dialog
-- [x] Mobile views for every section: responsive gallery columns, wrapping topbar,
+- [x] Mobile views for every section: responsive gallery columns, wrapping topbar
+  with space for simultaneous upload and save errors,
   bottom-sheet filter popover, horizontal settings tabs, stacked rails/grids, clamped
   modals, iOS-safe field sizing, coarse-pointer touch targets
 - [x] UI polish pass: uniform button heights (`<a>`/`<button>` parity), lucide icons in
