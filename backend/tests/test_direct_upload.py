@@ -1,4 +1,4 @@
-"""Direct browser-to-S3 upload session lifecycle.
+"""Direct client-to-S3 upload session lifecycle.
 
 Covers create-session / cancel / finalize / cleanup plus the toggle and
 deployment-level kill switch that gate the feature. Uses the FakeS3Client
@@ -119,27 +119,84 @@ def test_toggle_blocked_when_backend_not_s3(admin_client: TestClient):
 
 # ---------------------------------------------------------------- create session
 
-def test_create_session_requires_admin(
-    admin_client: TestClient, s3_storage: S3Storage
-):
-    _enable_direct_upload(admin_client)
-    _, node_id = _create_commission(admin_client)
+def _key(client, scope="write"):
+    response = client.post("/api/v1/api-keys", json={"name": "agent", "scopes": [scope]})
+    assert response.status_code == 201
+    return {"X-API-Key": response.json()["full_key"]}
 
-    # API-key auth (write scope) is intentionally not enough for direct uploads:
-    # they're a browser-side optimization and the server-side keys stay proxied.
-    created_key = admin_client.post(
-        "/api/v1/api-keys", json={"name": "agent", "scopes": ["write"]}
-    )
-    assert created_key.status_code == 201, created_key.text
-    key = created_key.json()["full_key"]
 
-    admin_client.post("/api/v1/auth/logout")
-    res = admin_client.post(
-        f"/api/v1/nodes/{node_id}/uploads",
-        json={"filename": "a.png", "content_type": "image/png", "size_bytes": 10},
-        headers={"X-API-Key": key},
-    )
-    assert res.status_code == 400, res.text
+def test_write_key_direct_upload_lifecycle(admin_client, s3_storage):
+    client = admin_client
+    _, node = _create_commission(client)
+    headers = _key(client)
+    uploads = f"/api/v1/nodes/{node}/uploads"
+    raw = _png()
+    body = {"filename": "test.png", "content_type": "image/png", "size_bytes": len(raw)}
+    caps = "/api/v1/settings/storage/capabilities"
+    assert not client.get(caps, headers=headers).json()["direct_upload_available"]
+    assert client.post(uploads, json=body, headers=headers).status_code == 400
+    _enable_direct_upload(client)
+    assert client.get(caps, headers=headers).json()["direct_upload_available"]
+    assert client.get("/api/v1/settings/storage", headers=headers).status_code == 403
+    assert client.post("/api/v1/uploads/cleanup", headers=headers).status_code == 403
+
+    created = client.post(uploads, json=body, headers=headers)
+    assert created.status_code == 201
+    session = created.json()
+    url = f"/api/v1/uploads/{session['session_id']}"
+    _put_bytes(s3_storage, _key_from_url(session["upload_url"]), raw, "image/png")
+    assert client.get(url, headers=headers).json()["is_finalized"] is False
+    first = client.post(url + "/finalize", headers=headers)
+    assert first.status_code == 201
+    assert first.json()["width"] == 32
+    assert client.get(url, headers=headers).json()["commission_file_id"] == first.json()["id"]
+    assert client.post(url + "/finalize", headers=headers).json()["id"] == first.json()["id"]
+    assert client.get(uploads, headers=headers).json() == []
+    assert client.delete(url, headers=headers).status_code == 409
+
+
+def test_upload_session_access_is_scoped_to_key_id(admin_client, s3_storage):
+    client = admin_client
+    _enable_direct_upload(client)
+    _, node = _create_commission(client)
+    uploads = f"/api/v1/nodes/{node}/uploads"
+    body = {"filename": "art.psd", "content_type": "application/octet-stream", "size_bytes": 3}
+    # Same key name, distinct identities. The browser session uses the admin cookie.
+    a, b = _key(client), _key(client)
+    browser, own, other = [
+        client.post(uploads, json=body, headers=h).json()["session_id"] for h in ({}, a, b)
+    ]
+    assert {s["session_id"] for s in client.get(uploads).json()} == {browser, own, other}
+    assert [s["session_id"] for s in client.get(uploads, headers=a).json()] == [own]
+    for sid in (browser, other):
+        url = f"/api/v1/uploads/{sid}"
+        assert client.get(url, headers=a).status_code == 404
+        assert client.post(url + "/finalize", headers=a).status_code == 404
+        assert client.delete(url, headers=a).status_code == 404
+    assert client.delete(f"/api/v1/uploads/{own}", headers=a).status_code == 204
+    assert client.get(f"/api/v1/uploads/{other}", headers=b).status_code == 200
+    assert client.delete(f"/api/v1/uploads/{other}").status_code == 204
+
+
+def test_read_and_revoked_keys_cannot_use_upload_sessions(admin_client, s3_storage):
+    client = admin_client
+    _enable_direct_upload(client)
+    _, node = _create_commission(client)
+    uploads = f"/api/v1/nodes/{node}/uploads"
+    body = {"filename": "a.png", "content_type": "image/png", "size_bytes": 10}
+    write = _key(client)
+    sid = client.post(uploads, json=body, headers=write).json()["session_id"]
+    key_id = client.get("/api/v1/api-keys").json()[0]["id"]
+    assert client.post(f"/api/v1/api-keys/{key_id}/revoke").status_code == 200
+    for headers in (write, _key(client, "read")):
+        assert client.get("/api/v1/settings/storage/capabilities", headers=headers).status_code == 401
+        assert client.post(uploads, json=body, headers=headers).status_code == 401
+        assert client.get(uploads, headers=headers).status_code == 401
+        url = f"/api/v1/uploads/{sid}"
+        assert client.get(url, headers=headers).status_code == 401
+        assert client.post(url + "/finalize", headers=headers).status_code == 401
+        assert client.delete(url, headers=headers).status_code == 401
+    assert client.get(f"/api/v1/uploads/{sid}").status_code == 200
 
 
 def test_create_session_returns_presigned_url_and_records_row(
@@ -511,25 +568,6 @@ def test_list_node_uploads_returns_pending_only(
     assert listed[0]["is_finalized"] is False
     assert listed[0]["is_expired"] is False
     assert listed[0]["filename"] == "wait.png"
-
-
-def test_list_node_uploads_requires_admin(
-    admin_client: TestClient, s3_storage: S3Storage
-):
-    """Write-scoped API keys are explicitly *not* admins — listing pending
-    uploads is admin-only, mirroring create-session."""
-    _enable_direct_upload(admin_client)
-    _, node_id = _create_commission(admin_client)
-    key = admin_client.post(
-        "/api/v1/api-keys", json={"name": "agent", "scopes": ["write"]}
-    ).json()["full_key"]
-
-    admin_client.post("/api/v1/auth/logout")
-    res = admin_client.get(
-        f"/api/v1/nodes/{node_id}/uploads",
-        headers={"X-API-Key": key},
-    )
-    assert res.status_code == 400, res.text
 
 
 def test_get_upload_session_status_pending_and_finalized(

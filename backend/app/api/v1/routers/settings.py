@@ -174,11 +174,10 @@ def get_storage_settings(principal: Principal = Depends(require_edit)):
 @router.get("/storage/capabilities", response_model=StorageCapabilitiesOut)
 def get_storage_capabilities(
     db: Session = Depends(get_db),
-    principal: Principal = Depends(require_edit),
+    _: Principal = Depends(require_edit),
 ):
-    """Tells the frontend which upload path to use right now. Read per-request from
+    """Tell upload clients which path to use right now. Read per-request from
     the DB so a multi-worker deployment observes the toggle immediately."""
-    _require_admin(principal)
     supported = (
         settings.storage_backend == "s3" and settings.storage_direct_upload_allowed
     )

@@ -226,7 +226,7 @@ class AppSettings(Base):
 
 
 class UploadSession(Base):
-    """Pending browser-direct upload. Created when a client requests a presigned
+    """Pending direct upload. Created when a client requests a presigned
     URL, finalized after the PUT completes — verification, derivative kickoff,
     and CommissionFile creation all happen in finalize so a lost finalization
     can be retried idempotently against the same session id."""
@@ -234,6 +234,9 @@ class UploadSession(Base):
     __tablename__ = "upload_sessions"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    api_key_id: Mapped[int | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL")
+    )
     node_id: Mapped[int] = mapped_column(
         ForeignKey("commission_nodes.id", ondelete="CASCADE"), nullable=False, index=True
     )

@@ -217,7 +217,7 @@
   - Search & filter popover gains Tags, Characters, and Artists chip groups
 - [x] Live-togglable direct-to-S3 uploads (issue #26)
   - `app_settings.allow_direct_upload` (Settings → Storage toggle, default off);
-    when on and the configured backend is `s3`, browsers `PUT` file bytes straight
+    when on and the configured backend is `s3`, browsers and write keys `PUT` file bytes straight
     to the bucket via a short-lived presigned URL (15-min TTL by default,
     `CMGR_STORAGE_UPLOAD_URL_TTL`) instead of routing them through the app
   - `POST /nodes/{id}/uploads` mints the session + presigned PUT;
@@ -249,8 +249,10 @@
     transport), and Save gated until every tile drains. Still locked out
     of viewer, set-cover, and file-delete because `LifecycleUploadTile` is a
     distinct component from `LifecycleFileTile`
-  - Agent-facing API: `GET /nodes/{id}/uploads` lists pending sessions
-    (admin-only, finalized rows excluded) and `GET /uploads/{sid}` returns
+  - Write keys can discover capabilities and create direct upload sessions.
+    Listing, status, cancellation and finalization are scoped to the creating
+    key. Admins retain access to all sessions and exclusive manual cleanup.
+    `GET /nodes/{id}/uploads` lists pending sessions and `GET /uploads/{sid}` returns
     a single session with server-derived `is_expired` / `is_finalized` so
     callers never parse timestamps. `delete_node` best-effort drops bytes
     for the node's pending sessions before the FK cascade so the keys
