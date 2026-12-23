@@ -641,15 +641,15 @@ a.chip:hover,
 .gap-4 { gap: 4px; } .gap-8 { gap: 8px; } .gap-12 { gap: 12px; } .gap-16 { gap: 16px; }
 .divider { height: 1px; background: var(--rule); margin: 12px 0; }
 
-/* content gate: cumulative max-rating selector (General ⊂ Mature ⊂ Adult) */
-.rating-gate {
+/* Gallery rating and sort controls */
+.gallery-segments {
   display: inline-flex;
   border: 1px solid var(--rule-2);
   border-radius: 5px;
   overflow: hidden;
   flex-shrink: 0;
 }
-.rating-gate button {
+.gallery-segments button {
   height: 24px;
   padding: 0 9px;
   font-size: 12px;
@@ -661,13 +661,21 @@ a.chip:hover,
   font-family: inherit;
   transition: background-color 140ms ease, color 140ms ease;
 }
-.rating-gate button + button {
+.gallery-segments button + button {
   border-left: 1px solid var(--rule-2);
 }
-.rating-gate button:hover { color: var(--ink); }
-.rating-gate button.active { background: var(--ink); color: var(--paper); }
-.rating-gate button.active.mature { background: var(--rating-mature); color: white; }
-.rating-gate button.active.adult { background: var(--rating-adult); color: white; }
+.gallery-segments button:hover { color: var(--ink); }
+.gallery-segments button.active { background: var(--ink); color: var(--paper); }
+.gallery-sort button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ink-2);
+}
+.gallery-sort button.active { background: var(--accent); }
+.gallery-segments button.active.mature { background: var(--rating-mature); color: white; }
+.gallery-segments button.active.adult { background: var(--rating-adult); color: white; }
 
 /* active-filter count badge inside the filter button */
 .filter-count {
@@ -2682,7 +2690,7 @@ p.settings-help { margin: 0 0 12px; }
 .chip-button:focus-visible,
 a.chip:focus-visible,
 .settings-tab:focus-visible,
-.rating-gate button:focus-visible,
+.gallery-segments button:focus-visible,
 .taxonomy-modal-tab:focus-visible,
 .taxonomy-picker-row:focus-visible,
 .alias-parent-row:focus-visible,
@@ -2701,7 +2709,7 @@ a.chip:focus-visible,
   outline-offset: 2px;
 }
 .chip-button:focus-visible { border-radius: 3px; }
-.rating-gate button:focus-visible { outline-offset: -2px; }
+.gallery-segments button:focus-visible { outline-offset: -2px; }
 
 /* thin scrollbars on in-page scrollers so they don't crowd their content */
 .popover,
@@ -2814,6 +2822,9 @@ a.chip:focus-visible,
     border-radius: 12px;
   }
   .topbar h1 { font-size: 18px; }
+  .gallery-segments button { height: 28px; padding: 0 5px; }
+  .gallery-search > span:first-of-type,
+  .gallery-search .disclosure-chevron { display: none; }
   /* share the title's row and truncate there; actions wrap below */
   /* tools on their own row become a one-line rail that scrolls sideways,
      running edge to edge inside the card with a fade hinting at more. Most

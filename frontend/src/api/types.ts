@@ -122,7 +122,8 @@ export interface ListParams {
   characters?: string[];
   artists?: string[];
   formats?: string[];
-  sort?: "date" | "title";
+  sort?: "random" | "date" | "title";
+  seed?: number;
   order?: "asc" | "desc";
   limit?: number;
   offset?: number;
