@@ -100,7 +100,7 @@
   - [x] Save the stage template and original download permission in the same transaction as visibility rules
   - [x] Webhook endpoint config CRUD (delivery worker remains below)
   - [x] Storage config summary endpoint (env-driven, read-only)
-- [x] Settings (admin): frontend UI for site title, API keys, visibility presets, and storage config
+- [x] Settings (admin): frontend UI for site title, API keys, visibility defaults, and storage config
 - [ ] Settings (admin): frontend UI for webhooks (excluded from this round)
 - [x] Backend visibility/privacy: global preset -> per-commission -> per-stage -> per-file
   precedence, public metadata redaction, public lifecycle stage/file omission, raw-file privacy,
@@ -178,6 +178,8 @@
     fake S3 client
 - [ ] Webhooks delivery (`commission.created/updated/delivered`)
 - [x] UX streamline pass (creation friction, viewer, detail layout)
+  - Visibility shows the effective default controls without conflicting preset cards. A sticky
+    save bar reports pending edits, validation errors and save results, with discard and retry.
   - Settings → Site saves only the title. Visibility groups stage names, order and access
     with download permissions. Stored stage notes are preserved without editable note fields.
   - Site-level stage template: `app_settings.default_stage_names` (comma-separated, display

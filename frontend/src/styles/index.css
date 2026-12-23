@@ -1096,50 +1096,7 @@ a.chip:hover,
 }
 .settings-table tr:last-child td { border-bottom: 0; }
 .settings-table tr.is-muted { opacity: 0.55; }
-.preset-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.preset-option {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto 1fr;
-  column-gap: 8px;
-  row-gap: 3px;
-  min-height: 104px;
-  padding: 12px;
-  text-align: left;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--paper-2);
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-}
-.preset-option:hover:not(.active),
 .resolve-mode:hover:not(.active) { border-color: var(--rule-3); }
-.preset-option.active {
-  border-color: var(--accent);
-  background: rgba(47, 106, 85, 0.06);
-}
-.preset-option > span:last-child {
-  grid-column: 2;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.radio-dot {
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--rule-2);
-  border-radius: 50%;
-  margin-top: 1px;
-}
-.preset-option.active .radio-dot {
-  border: 5px solid var(--accent);
-  background: var(--paper);
-}
 .settings-list {
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -1166,14 +1123,40 @@ a.chip:hover,
   outline-offset: 3px;
   border-radius: 6px;
 }
-.settings-note {
-  border-left: 3px solid var(--accent);
-  background: rgba(47, 106, 85, 0.06);
-  border-radius: 6px;
+.visibility-settings fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.visibility-settings :is(input, select, button) {
+  scroll-margin-block: var(--topbar-clear) 100px;
+}
+.settings-help {
   color: var(--ink-2);
   font-size: 13px;
-  padding: 10px 12px;
 }
+p.settings-help { margin: 0 0 12px; }
+.settings-save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: 10px;
+  box-shadow: var(--shadow-1);
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.settings-save-bar > .row { margin-left: auto; }
+.settings-save-bar [role="status"]:only-child { color: var(--accent); }
 .storage-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(180px, 1fr));
@@ -2642,7 +2625,6 @@ a.chip:hover,
 .lifecycle-date-button,
 .visibility-cycle,
 .settings-list-row,
-.preset-option,
 .resolve-mode,
 .bookshelf-add,
 .lifecycle-upload-dismiss,
@@ -2663,7 +2645,6 @@ a.chip:focus-visible,
 .taxonomy-picker-row:focus-visible,
 .alias-parent-row:focus-visible,
 .artist-match-row:focus-visible,
-.preset-option:focus-visible,
 .resolve-mode:focus-visible,
 .visibility-cycle:focus-visible,
 .toggle-switch:focus-visible,
@@ -2735,8 +2716,6 @@ a.chip:focus-visible,
   .settings-form-grid { grid-template-columns: 1fr; align-items: stretch; }
   .settings-form-grid.two { grid-template-columns: 1fr; }
   .settings-form-actions { justify-content: flex-start; }
-  .preset-grid { grid-template-columns: 1fr; }
-  .preset-option { min-height: 0; }
   .storage-summary { grid-template-columns: 1fr; }
   .storage-summary > div:last-child { grid-column: auto; }
 
