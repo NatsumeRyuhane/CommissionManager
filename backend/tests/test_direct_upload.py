@@ -42,6 +42,7 @@ def s3_storage(monkeypatch: pytest.MonkeyPatch) -> S3Storage:
     )
     monkeypatch.setattr("app.api.v1.routers.files.get_storage", lambda: storage)
     monkeypatch.setattr("app.api.v1.routers.nodes.get_storage", lambda: storage)
+    monkeypatch.setattr("app.api.v1.crud.get_storage", lambda: storage)
     monkeypatch.setattr("app.images.get_storage", lambda: storage)
     # The direct-upload gates compare against the live env-backed settings.
     monkeypatch.setattr(settings, "storage_backend", "s3")
@@ -184,6 +185,7 @@ def test_agent_direct_upload_through_app(admin_client, s3_storage, tmp_path, mon
     assert receipt["file"]["width"] == 42
     detail = admin_client.get(f"commissions/{cid}").json()
     assert detail["cover"]["file_id"] == receipt["file"]["id"]
+    assert detail["cover"]["cdn_image_urls"]["thumb"].startswith("https://cdn.example.com/")
     assert admin_client.get(f"nodes/{node}/uploads").json() == []
 
 

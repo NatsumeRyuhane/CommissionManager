@@ -254,6 +254,8 @@
   - Write keys can discover capabilities and create direct upload sessions.
     Listing, status, cancellation and finalization are scoped to the creating
     key. Admins retain access to all sessions and exclusive manual cleanup.
+    The CLI integration test verifies the upload and resulting cover URL
+    with a single fake storage backend and no cloud credentials.
     `GET /nodes/{id}/uploads` lists pending sessions and `GET /uploads/{sid}` returns
     a single session with server-derived `is_expired` / `is_finalized` so
     callers never parse timestamps. `delete_node` best-effort drops bytes
