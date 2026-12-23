@@ -6,7 +6,6 @@ import json
 import os
 import sys
 import tempfile
-from contextlib import ExitStack
 from pathlib import Path
 
 import httpx
@@ -121,32 +120,28 @@ def upload(client, args):
         raise ValueError("Choose a regular stage on the specified commission.")
     if len(set(p.resolve() for p in args.files)) != len(args.files):
         raise ValueError("Duplicate path in upload batch.")
-    with ExitStack() as stack:
-        files = []
-        for path in args.files:
-            if not path.is_file():
-                raise ValueError(f"Expected a regular file: {path}")
-            stream = stack.enter_context(path.open("rb"))
+    for path in args.files:
+        if not path.is_file():
+            raise ValueError(f"Expected a regular file: {path}")
+        with path.open("rb") as stream:
             size = os.fstat(stream.fileno()).st_size
-            if size == 0 or size >= 100 * 1024**2 - 1024:
-                raise ValueError(
-                    f"Expected a nonempty file under the proxy limit of 100 MiB: {path}"
-                )
-            files.append((path.name, stream))
-        if not args.apply:
-            return {
-                "commission": args.commission,
-                "visibility": detail["effective_visibility"],
-                "stage": node["name"],
-                "stage_visibility": node["effective_visibility"],
-                "files": [name for name, _ in files],
-            }
-        for name, stream in files:
+        if size == 0 or size >= 100 * 1024**2 - 1024:
+            raise ValueError(f"Expected a nonempty file under the proxy limit of 100 MiB: {path}")
+    if not args.apply:
+        return {
+            "commission": args.commission,
+            "visibility": detail["effective_visibility"],
+            "stage": node["name"],
+            "stage_visibility": node["effective_visibility"],
+            "files": [path.name for path in args.files],
+        }
+    for path in args.files:
+        with path.open("rb") as stream:
             result = request(
-                client, "POST", f"nodes/{args.node}/files", files={"upload": (name, stream)}
+                client, "POST", f"nodes/{args.node}/files", files={"upload": (path.name, stream)}
             )
-            # Flush each receipt so a failed later file doesn't hide earlier successes.
-            emit({"name": name, "file": result})
+        # Flush each receipt so a failed later file doesn't hide earlier successes.
+        emit({"name": path.name, "file": result})
 
 
 def run(client, args):

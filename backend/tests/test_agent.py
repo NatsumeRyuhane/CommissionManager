@@ -84,3 +84,36 @@ def test_configuration(tmp_path, monkeypatch):
 def test_invalid_origin(url):
     with pytest.raises(ValueError, match="origin"):
         agent.connect(url, "cmgr_dummy")
+
+
+def test_batch_opens_one_file_at_a_time(tmp_path, monkeypatch):
+    paths = [tmp_path / str(i) for i in range(3)]
+    for path in paths:
+        path.write_bytes(b"data")
+    opened = []
+    posted = []
+    original = agent.Path.open
+
+    def track(path, mode):
+        assert all(stream.closed for stream in opened)
+        opened.append(original(path, mode))
+        return opened[-1]
+
+    def request(client, method, path, **kwargs):
+        if method == "GET":
+            node = {"id": 2, "name": "Final", "is_detached": False, "effective_visibility": "private"}
+            return {"nodes": [node], "effective_visibility": "private"}
+        name, stream = kwargs["files"]["upload"]
+        assert stream.read() == b"data"
+        posted.append(name)
+        return {"id": len(posted)}
+
+    monkeypatch.setattr(agent.Path, "open", track)
+    monkeypatch.setattr(agent, "request", request)
+    args = agent.parse_args(["upload", "1", "2", *map(str, paths)])
+    assert agent.upload(None, args)["files"] == ["0", "1", "2"]
+    assert not posted
+    args.apply = True
+    agent.upload(None, args)
+    assert posted == ["0", "1", "2"]
+    assert all(stream.closed for stream in opened)
