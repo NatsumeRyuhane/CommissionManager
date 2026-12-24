@@ -303,6 +303,8 @@
     concrete values supplied alongside it. Surfaced as a `(none)` chip in each
     of those popover groups (`crud.matches_multi_filter`)
 - [x] UX pass: persistent gallery filters + edit-page auto-save
+  - Optional commission source with private defaults, per-work visibility, source
+    suggestions and filtering (including unset values) in the API.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by categories, characters, tags and artists.
   - Gallery search/filter selections (query, category/tag/character/artist

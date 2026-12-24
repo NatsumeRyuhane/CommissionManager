@@ -130,6 +130,7 @@
         distinguished in the UI
 
         Commission-level lifecycle fields (stored on commission_metadata):
+        - Source - optional platform or channel where the commission was arranged, private by default
         - Confirmed at - timestamp when the commission was accepted/confirmed by the admin
         - Price amount - the agreed commission price as a decimal
         - Price currency - ISO 4217 currency code, e.g. "USD", "JPY", "CNY"

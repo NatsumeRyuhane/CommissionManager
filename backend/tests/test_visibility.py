@@ -347,3 +347,48 @@ def test_commission_without_public_files_is_hidden_from_visitors(admin_client: T
     )
     assert login.status_code == 200
     assert admin_client.get(f"/api/v1/commissions/{empty['id']}").status_code == 200
+
+
+def test_source_visibility_applies_to_suggestions_and_filters(admin_client: TestClient):
+    base = "/api/v1/commissions"
+
+    def create(source: str, public: bool | None = None, private_work: bool = False) -> int:
+        data = admin_client.post(
+            base, json={"source": source, "node_names": ["Delivered"]}
+        ).json()
+        _upload_image(admin_client, _node(data, "Delivered")["id"], "art.png", "#123456")
+        if public is not None:
+            res = admin_client.patch(
+                f"{base}/{data['id']}/visibility",
+                json={
+                    "visibility": "private" if private_work else "public",
+                    "fields": {"source": public},
+                },
+            )
+            assert res.status_code == 200, res.text
+        return data["id"]
+
+    hidden = create("QQ")
+    shared = create("Bluesky", public=True)
+    create("Twitter", public=True, private_work=True)
+    assert admin_client.get(f"{base}/sources").json() == ["Bluesky", "QQ", "Twitter"]
+    admin_client.cookies.clear()
+    assert admin_client.get(f"{base}/{hidden}").json()["source"] is None
+    assert admin_client.get(f"{base}/{shared}").json()["source"] == "Bluesky"
+    assert admin_client.get(f"{base}/sources").json() == ["Bluesky"]
+    assert admin_client.get(base, params={"sources": "QQ"}).json() == []
+    missing = admin_client.get(base, params={"sources": "__none__"}).json()
+    assert [row["id"] for row in missing] == [hidden]
+    both = admin_client.get(base, params={"sources": ["__none__", "bLuEsKy"]}).json()
+    assert {row["id"] for row in both} == {hidden, shared}
+
+    admin_client.post(
+        "/api/v1/auth/login",
+        json={"username": settings.admin_username, "password": settings.admin_password},
+    )
+    res = admin_client.patch("/api/v1/settings/visibility", json={"fields": {"source": True}})
+    assert res.json()["fields"]["source"] is True
+    admin_client.patch(f"{base}/{shared}/visibility", json={"fields": {"source": False}})
+    admin_client.cookies.clear()
+    assert admin_client.get(f"{base}/sources").json() == ["QQ"]
+    assert admin_client.get(f"{base}/{shared}").json()["source"] is None

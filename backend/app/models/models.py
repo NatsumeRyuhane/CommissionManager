@@ -213,6 +213,7 @@ class AppSettings(Base):
     rating_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     characters_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     artists_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    source_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     confirmed_at_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     price_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # When True and the configured backend supports browser-direct uploads, the
@@ -349,6 +350,7 @@ class CommissionMetadata(Base):
     cover_file_id: Mapped[int | None] = mapped_column(
         ForeignKey("commission_files.id", use_alter=True, name="fk_meta_cover_file")
     )
+    source: Mapped[str | None] = mapped_column(String)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     price_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
     price_currency: Mapped[str | None] = mapped_column(String(3))
@@ -361,6 +363,7 @@ class CommissionMetadata(Base):
     rating_public_override: Mapped[bool | None] = mapped_column(Boolean)
     characters_public_override: Mapped[bool | None] = mapped_column(Boolean)
     artists_public_override: Mapped[bool | None] = mapped_column(Boolean)
+    source_public_override: Mapped[bool | None] = mapped_column(Boolean)
     confirmed_at_public_override: Mapped[bool | None] = mapped_column(Boolean)
     price_public_override: Mapped[bool | None] = mapped_column(Boolean)
 

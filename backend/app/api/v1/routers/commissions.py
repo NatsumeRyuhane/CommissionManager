@@ -4,9 +4,9 @@ from datetime import date
 from hashlib import blake2s
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app import images
 from app.api.v1 import crud
@@ -16,6 +16,7 @@ from app.models import (
     Commission,
     CommissionFile,
     CommissionLike,
+    CommissionMetadata,
     CommissionNode,
     StorageObject,
     Visibility,
@@ -96,6 +97,7 @@ def list_commissions(
     status: list[str] = Query(default=[]),
     characters: list[str] = Query(default=[]),
     artists: list[str] = Query(default=[]),
+    sources: list[str] = Query(default=[]),
     formats: list[str] = Query(default=[]),
     date_from: date | None = None,
     date_to: date | None = None,
@@ -110,6 +112,8 @@ def list_commissions(
     items = _load_all(db)
     visibility_context = crud.load_visibility_context(db)
     fields = {s.strip() for s in search_in.split(",") if s.strip()}
+
+    selected_sources = {s.casefold() for s in sources}
 
     def keep(c: Commission) -> bool:
         meta = c.meta
@@ -132,6 +136,10 @@ def list_commissions(
             return False
         if not crud.matches_multi_filter(artists, [a.name for a in c.artists]):
             return False
+        if selected_sources:
+            source = crud.visible_source(c, visibility_context, _can_view_private(principal))
+            if (source.casefold() if source else crud.NONE_SENTINEL) not in selected_sources:
+                return False
         if rating and (not meta or meta.rating.value not in rating):
             return False
         # status is always set, so it has no "(none)" option — plain membership
@@ -188,6 +196,37 @@ def create_commission(
     return crud.serialize_detail(
         commission, crud.load_visibility_context(db), include_private=True
     )
+
+
+@router.get("/sources")
+def list_sources(
+    db: Session = Depends(get_db),
+    principal: Principal | None = Depends(get_principal),
+) -> list[str]:
+    """Only suggest sources the caller can see, independent of gallery pagination."""
+    meta = CommissionMetadata
+    if _can_view_private(principal):
+        sources = db.scalars(select(meta.source).where(meta.source.is_not(None)).distinct())
+    else:
+        context = crud.load_visibility_context(db)
+        # Skip private fields before loading the stages needed to check public visibility.
+        stmt = (
+            select(Commission)
+            .join(Commission.meta)
+            .where(
+                meta.source.is_not(None),
+                func.coalesce(meta.source_public_override, context.fields["source"]),
+            )
+            .options(
+                contains_eager(Commission.meta),
+                selectinload(Commission.nodes).selectinload(CommissionNode.files),
+            )
+        )
+        sources = (c.meta.source for c in db.scalars(stmt) if crud.publicly_visible(c, context))
+    names = {}
+    for source in sorted(sources):
+        names.setdefault(source.casefold(), source)
+    return sorted(names.values(), key=str.casefold)
 
 
 @router.get("/{commission_id}", response_model=CommissionDetail)

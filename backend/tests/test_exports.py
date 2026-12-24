@@ -16,6 +16,7 @@ def _commission(admin_client: TestClient) -> dict:
         "/api/v1/commissions",
         json={
             "title": "Export test",
+            "source": "QQ",
             "artist_names": ["Alpha Artist"],
             "character_names": ["Heiyao"],
             "node_names": ["Sketching", "Delivered"],
@@ -40,6 +41,7 @@ def test_database_export_contains_metadata_without_file_bytes(admin_client: Test
     assert exported.headers["content-type"] == "application/json"
     body = exported.json()
     assert body["commissions"][0]["metadata"]["title"] == "Export test"
+    assert body["commissions"][0]["metadata"]["source"] == "QQ"
     assert body["artists"][0]["name"] == "Alpha Artist"
     assert body["storage_objects"][0]["key"].endswith("final.png")
     assert "access_token" not in exported.text

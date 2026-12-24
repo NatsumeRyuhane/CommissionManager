@@ -134,6 +134,7 @@ Table app_settings {
   rating_public                 boolean           [not null, default: true]
   characters_public             boolean           [not null, default: true]
   artists_public                boolean           [not null, default: true]
+  source_public                 boolean           [not null, default: false]
   confirmed_at_public           boolean           [not null, default: false]
   price_public                  boolean           [not null, default: false]
   allow_direct_upload           boolean           [not null, default: false, note: 'admin toggle: when true and the configured backend supports it, browsers PUT bytes straight to object storage instead of routing through the app']
@@ -225,6 +226,7 @@ Table commission_metadata {
   rating          rating         [not null, default: 'general']
   status          commission_status [not null, default: 'ongoing', Note: 'Commission lifecycle status. New rows default to ongoing; rows predating the column were backfilled to completed.']
   cover_file_id   integer        [ref: - commission_files.id, Note: 'Nullable; must point to a commission_file where is_image = true']
+  source          varchar        [Note: 'Where the commission was arranged, e.g. Bluesky or QQ']
   confirmed_at    timestamp      [Note: 'When the commission was accepted/confirmed by the admin']
   price_amount    numeric(12, 2) [Note: 'Agreed commission price']
   price_currency  varchar(3)     [Note: 'ISO 4217 currency code, e.g. USD, JPY, CNY']
@@ -235,6 +237,7 @@ Table commission_metadata {
   rating_public_override       boolean
   characters_public_override   boolean
   artists_public_override      boolean
+  source_public_override       boolean
   confirmed_at_public_override boolean
   price_public_override        boolean
 

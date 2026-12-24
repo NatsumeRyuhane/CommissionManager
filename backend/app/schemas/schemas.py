@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from app.models import (
     CommissionStatus,
@@ -351,6 +351,7 @@ class CommissionListItem(BaseModel):
 
 class CommissionDetail(CommissionListItem):
     description: str | None = None
+    source: str | None = None
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -360,11 +361,22 @@ class CommissionDetail(CommissionListItem):
 
 
 # ---------------------------------------------------------------- commission input
+def _clean_source(value: str) -> str | None:
+    value = value.strip()
+    if value.casefold() == "__none__":
+        raise ValueError("Reserved for filtering commissions without a source")
+    return value or None
+
+
+Source = Annotated[str, AfterValidator(_clean_source)]
+
+
 class CommissionCreate(BaseModel):
     title: str | None = None
     description: str | None = None
     rating: Rating = Rating.general
     status: CommissionStatus = CommissionStatus.ongoing
+    source: Source | None = None
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -388,6 +400,7 @@ class CommissionUpdate(BaseModel):
     description: str | None = None
     rating: Rating | None = None
     status: CommissionStatus | None = None
+    source: Source | None = None
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -412,6 +425,7 @@ class CommissionUpdate(BaseModel):
 class CopyJsonOut(BaseModel):
     id: int
     title: str
+    source: str | None = None
     confirmed_at: datetime | None = None
     category: str | None = None
     rating: Rating
@@ -451,6 +465,7 @@ class VisibilityFieldDefaults(BaseModel):
     rating: bool
     characters: bool
     artists: bool
+    source: bool
     confirmed_at: bool
     price: bool
 
@@ -462,6 +477,7 @@ class VisibilityFieldDefaultsPatch(BaseModel):
     rating: bool | None = None
     characters: bool | None = None
     artists: bool | None = None
+    source: bool | None = None
     confirmed_at: bool | None = None
     price: bool | None = None
 

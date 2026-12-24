@@ -311,3 +311,14 @@ def test_duplicates_etag(tmp_path, monkeypatch):
     assert agent.duplicates(None, [path])[0]["gallery"] == [
         {"commission": 7, "stage": "Draft", "file": 1, "match": "etag"}
     ]
+
+
+def test_commission_source(cli):
+    created = cli("create", "--source", "  QQ  ", "--apply")
+    cid = str(created["id"])
+    assert created["source"] == "QQ"
+    assert cli("update", cid, "--title", "Art", "--apply")["source"] == "QQ"
+    assert cli("search", "--sources", "qq")[0]["id"] == created["id"]
+    assert cli("update", cid, "--source", "  ", "--apply")["source"] is None
+    assert cli("search", "--sources", "QQ") == []
+    assert cli("search", "--sources", "__none__")[0]["id"] == created["id"]
