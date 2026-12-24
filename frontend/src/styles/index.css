@@ -742,9 +742,16 @@ a.chip:hover,
   border: 1px solid var(--rule-2);
   border-radius: 10px;
   box-shadow: var(--shadow-2);
-  padding: 16px;
   transform-origin: top right;
   animation: modal-pop 140ms ease-out;
+}
+/* Scroll the contents separately so the arrow stays outside the panel. */
+.popover-body {
+  max-height: calc(100dvh - var(--topbar-clear) - 2px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 16px;
+  border-radius: inherit;
 }
 .popover::before {
   content: "";
@@ -773,12 +780,13 @@ a.chip:hover,
     right: 0;
     bottom: 0;
     width: 100%;
-    max-height: 75vh;
-    overflow-y: auto;
     border-radius: 14px 14px 0 0;
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
+  }
+  .popover-body {
+    max-height: 75vh;
     padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
   }
   .popover::before { display: none; }
@@ -2745,7 +2753,7 @@ a.chip:focus-visible,
 .gallery-segments button:focus-visible { outline-offset: -2px; }
 
 /* thin scrollbars on in-page scrollers so they don't crowd their content */
-.popover,
+.popover-body,
 .taxonomy-picker-dropdown,
 .alias-parent-list,
 .picker-grid,

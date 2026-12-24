@@ -436,87 +436,89 @@ export function GalleryPage() {
           {filterOpen && <div className="popover-scrim" onClick={() => setFilterOpen(false)} />}
           {filterOpen && (
             <div className="popover">
-              <div className="row gap-8" style={{ marginBottom: 12 }}>
-                <input
-                  className="field"
-                  placeholder="Search title, description…"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  autoFocus
-                />
-              </div>
-              <FilterChips
-                label="Categories"
-                kind="cat"
-                options={allCats}
-                selected={cats}
-                onToggle={(value) => toggle(cats, setCats, value)}
-              />
-              <FilterChips
-                label="Tags"
-                kind="tag"
-                options={allTags}
-                selected={tags}
-                onToggle={(value) => toggle(tags, setTags, value)}
-              />
-              <FilterChips
-                label="Characters"
-                kind="char"
-                options={allChars}
-                selected={chars}
-                onToggle={(value) => toggle(chars, setChars, value)}
-              />
-              <FilterChips
-                label="Artists"
-                kind="artist"
-                options={allArtists}
-                selected={artists}
-                onToggle={(value) => toggle(artists, setArtists, value)}
-              />
-              <div className="label">Rating</div>
-              <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                {RATING_ORDER.map((r) => {
-                  const gated = !allowedRatings.includes(r);
-                  return (
+              <div className="popover-body">
+                <div className="row gap-8" style={{ marginBottom: 12 }}>
+                  <input
+                    className="field"
+                    placeholder="Search title, description…"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <div className="label">Rating</div>
+                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
+                  {RATING_ORDER.map((r) => {
+                    const gated = !allowedRatings.includes(r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        className="chip-button"
+                        disabled={gated}
+                        aria-pressed={ratings.includes(r)}
+                        onClick={() => toggle(ratings, setRatings, r)}
+                        title={gated ? "Raise the content gate to include this rating" : undefined}
+                      >
+                        <Chip kind="rating" ghost={!ratings.includes(r)}>
+                          {ratings.includes(r) ? "✓ " : ""}
+                          {capitalize(r)}
+                        </Chip>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="label">Status</div>
+                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
+                  {STATUS_ORDER.map((s) => (
                     <button
-                      key={r}
+                      key={s}
                       type="button"
                       className="chip-button"
-                      disabled={gated}
-                      aria-pressed={ratings.includes(r)}
-                      onClick={() => toggle(ratings, setRatings, r)}
-                      title={gated ? "Raise the content gate to include this rating" : undefined}
+                      aria-pressed={statuses.includes(s)}
+                      onClick={() => toggle(statuses, setStatuses, s)}
                     >
-                      <Chip kind="rating" ghost={!ratings.includes(r)}>
-                        {ratings.includes(r) ? "✓ " : ""}
-                        {capitalize(r)}
+                      <Chip kind="status" ghost={!statuses.includes(s)}>
+                        {statuses.includes(s) ? "✓ " : ""}
+                        {capitalize(s)}
                       </Chip>
                     </button>
-                  );
-                })}
-              </div>
-              <div className="label">Status</div>
-              <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                {STATUS_ORDER.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="chip-button"
-                    aria-pressed={statuses.includes(s)}
-                    onClick={() => toggle(statuses, setStatuses, s)}
-                  >
-                    <Chip kind="status" ghost={!statuses.includes(s)}>
-                      {statuses.includes(s) ? "✓ " : ""}
-                      {capitalize(s)}
-                    </Chip>
+                  ))}
+                </div>
+                <FilterChips
+                  label="Categories"
+                  kind="cat"
+                  options={allCats}
+                  selected={cats}
+                  onToggle={(value) => toggle(cats, setCats, value)}
+                />
+                <FilterChips
+                  label="Characters"
+                  kind="char"
+                  options={allChars}
+                  selected={chars}
+                  onToggle={(value) => toggle(chars, setChars, value)}
+                />
+                <FilterChips
+                  label="Tags"
+                  kind="tag"
+                  options={allTags}
+                  selected={tags}
+                  onToggle={(value) => toggle(tags, setTags, value)}
+                />
+                <FilterChips
+                  label="Artists"
+                  kind="artist"
+                  options={allArtists}
+                  selected={artists}
+                  onToggle={(value) => toggle(artists, setArtists, value)}
+                />
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <button className="btn sm ghost" onClick={resetFilters}>
+                    Reset all
                   </button>
-                ))}
-              </div>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <button className="btn sm ghost" onClick={resetFilters}>
-                  Reset all
-                </button>
-                <span className="mono-sm">{total} results</span>
+                  <span className="mono-sm">{total} results</span>
+                </div>
               </div>
             </div>
           )}
