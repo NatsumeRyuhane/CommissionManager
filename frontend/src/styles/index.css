@@ -2079,6 +2079,13 @@ p.settings-help { margin: 0 0 12px; }
   transform-origin: top center;
   animation: modal-pop 120ms ease-out;
 }
+/* The last picker sits against the bottom of the editor. */
+.edit-rail > .edit-field-group:last-child .taxonomy-picker-dropdown {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 4px;
+  transform-origin: bottom center;
+}
 .taxonomy-picker-row {
   display: flex;
   align-items: center;

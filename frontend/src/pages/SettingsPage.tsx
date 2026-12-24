@@ -28,6 +28,7 @@ type Tab =
   | "tags"
   | "characters"
   | "artists"
+  | "sources"
   | "api"
   | "visibility"
   | "storage"
@@ -172,6 +173,12 @@ export function SettingsPage() {
             onClick={() => setTab("artists")}
           >
             Artists
+          </button>
+          <button
+            className={`settings-tab ${tab === "sources" ? "active" : ""}`}
+            onClick={() => setTab("sources")}
+          >
+            Sources
           </button>
 
           <div className="settings-section-label">System</div>
@@ -323,6 +330,13 @@ export function SettingsPage() {
             />
           )}
           {tab === "artists" && <ArtistsPanel />}
+          {tab === "sources" && (
+            <TaxonomyManagementPanel
+              kind="source"
+              title="Sources"
+              description="Where you arranged a commission, such as Bluesky, QQ or 米画师. Add aliases to find the same source by other names."
+            />
+          )}
           {tab === "exports" && <ExportsPanel />}
         </main>
       </div>

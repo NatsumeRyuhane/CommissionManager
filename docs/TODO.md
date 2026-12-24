@@ -309,8 +309,8 @@
     private defaults, per-work visibility, and filtering including unset values.
     Existing values migrate automatically. The API accepts `source_names` and
     returns `sources`. The CLI accepts repeated `--source` options.
-  - Source autocompletes previously used channels in the editor and autosaves
-    alongside price and confirmation date. Public sources appear on the detail page.
+  - Source uses the same chip picker as tags and appears directly below Artists
+    when editing or viewing a commission. Manage names and aliases in Settings → Sources.
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "./useAuth";
 
-/** Suggestions and filter options follow the current viewer's field visibility. */
+/** Gallery filter options follow the current viewer's field visibility. */
 export function useSources() {
   const { loading, canWrite } = useAuth();
   const [options, setOptions] = useState<{ canWrite: boolean; names: string[] }>();
@@ -11,7 +11,7 @@ export function useSources() {
   useEffect(() => {
     if (loading) return;
     let cancelled = false;
-    api.sources()
+    api.visibleSources()
       .then((names) => {
         if (!cancelled) setOptions({ canWrite, names });
       })

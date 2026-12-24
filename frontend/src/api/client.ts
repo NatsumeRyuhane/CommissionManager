@@ -28,6 +28,7 @@ import type {
   Paged,
   SiteSettings,
   SiteSettingsUpdate,
+  Source,
   StorageCapabilities,
   StorageSettings,
   UploadSessionRequest,
@@ -188,7 +189,7 @@ export const api = {
     }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
 
-  sources: () => request<string[]>("/commissions/sources"),
+  visibleSources: () => request<string[]>("/commissions/sources"),
   listCommissions: (params: ListParams = {}) =>
     request<CommissionListItem[]>(`/commissions${toQuery(params)}`),
   listCommissionsPaged: (params: ListParams = {}) =>
@@ -361,6 +362,22 @@ export const api = {
     }),
   deleteCharacterAlias: (aliasId: number) =>
     request<void>(`/character-aliases/${aliasId}`, { method: "DELETE" }),
+
+  // taxonomy: sources (editors only)
+  sources: (q = "") =>
+    request<Source[]>(`/sources${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  createSource: (name: string) =>
+    request<Source>("/sources", { method: "POST", body: JSON.stringify({ name }) }),
+  updateSource: (id: number, name: string) =>
+    request<Source>(`/sources/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deleteSource: (id: number) => request<void>(`/sources/${id}`, { method: "DELETE" }),
+  addSourceAlias: (id: number, alias: string) =>
+    request<Source>(`/sources/${id}/aliases`, {
+      method: "POST",
+      body: JSON.stringify({ alias }),
+    }),
+  deleteSourceAlias: (aliasId: number) =>
+    request<void>(`/source-aliases/${aliasId}`, { method: "DELETE" }),
 
   // taxonomy: artists
   artists: (params: { q?: string } = {}) => {
