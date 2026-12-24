@@ -1,0 +1,119 @@
+"""Stateless Streamable HTTP. Each request owns its authenticated REST client."""
+
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI
+from mcp import types
+from mcp.server import Server
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from pydantic import ValidationError
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.types import Receive, Scope, Send
+
+from app.auth.security import API_KEY_PREFIX
+from app.core.config import settings
+from app.mcp import tools
+
+PATH = "/api/v1/mcp"
+server = Server("commission-manager")
+OPERATIONS = {
+    "search": tools.Search,
+    "get_commission": tools.GetCommission,
+    "taxonomy": tools.Taxonomy,
+    "create_commission": tools.CreateCommission,
+    "update_commission": tools.UpdateCommission,
+    "set_focal_point": tools.SetFocalPoint,
+    "upload_bytes": tools.UploadBytes,
+}
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name=name,
+            description=op.__doc__,
+            inputSchema=op.model_json_schema(),
+            outputSchema=op.output.model_json_schema(mode="serialization") if op.output else None,
+            annotations=types.ToolAnnotations(
+                readOnlyHint=op.read_only,
+                destructiveHint=op.replaces,
+                idempotentHint=op.read_only or op.replaces,
+                openWorldHint=False,
+            ),
+        )
+        for name, op in OPERATIONS.items()
+    ]
+
+
+def error(message: str) -> types.CallToolResult:
+    return types.CallToolResult(
+        isError=True, content=[types.TextContent(type="text", text=message)]
+    )
+
+
+# Validate with Pydantic so input errors never echo attachment data to the model.
+@server.call_tool(validate_input=False)
+async def call_tool(name: str, arguments: dict) -> dict | types.CallToolResult:
+    op = OPERATIONS.get(name)
+    if op is None:
+        return error("Unknown gallery tool. Refresh the tool list.")
+    state = server.request_context.request.state
+    if not op.read_only and not state.can_write:
+        return error("This operation requires a write-scoped gallery key.")
+    try:
+        operation = op.model_validate(arguments)
+    except ValidationError as exc:
+        issue = exc.errors(include_input=False)[0]
+        return error(f"Invalid {'.'.join(map(str, issue['loc']))}: {issue['msg']}")
+    try:
+        return await operation.run(state.gallery)
+    except tools.ToolError as exc:
+        return error(str(exc))
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        if code < 500:
+            return error(f"Gallery HTTP {code}. Check access, IDs and fields with get_commission.")
+    except Exception:
+        # Storage errors and download exceptions can contain sensitive URLs or paths.
+        pass
+    return error("Gallery request failed. Inspect the commission before retrying any write.")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    manager = StreamableHTTPSessionManager(server, stateless=True, json_response=True)
+    async with manager.run():
+        app.state.mcp = manager
+        yield
+
+
+class Endpoint:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        request = Request(scope)
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in settings.cors_origins:
+            await JSONResponse({"detail": "Untrusted origin"}, 403)(scope, receive, send)
+            return
+
+        # Never forward cookies, arbitrary client headers or a user-supplied base URL.
+        scheme, _, key = request.headers.get("authorization", "").partition(" ")
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=request.app, raise_app_exceptions=False),
+            base_url="http://gallery/api/v1/",
+        ) as api:
+            if scheme.lower() == "bearer" and key.startswith(API_KEY_PREFIX) and key.isascii():
+                api.headers["X-API-Key"] = key
+                me = await api.get("auth/me")
+                if me.is_success and me.json().get("kind") == "api_key":
+                    request.state.gallery = api
+                    request.state.can_write = me.json()["can_write"]
+                    await request.app.state.mcp.handle_request(scope, receive, send)
+                    return
+            await JSONResponse(
+                {"detail": "A valid gallery API key is required."},
+                401,
+                headers={"WWW-Authenticate": "Bearer"},
+            )(scope, receive, send)

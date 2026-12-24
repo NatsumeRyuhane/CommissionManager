@@ -39,6 +39,27 @@ silently falling back to insecure dev values. The full set of variables is docum
 
 ---
 
+## Remote MCP access
+
+Connect a Streamable HTTP client to `https://your-gallery.example/api/v1/mcp`
+with a dedicated gallery API key in the **Authorization** header as `Bearer <key>`.
+Use the client's secret store. Keep keys out of prompts and URLs. The existing
+`/api/` reverse proxy covers this endpoint. Serve it over HTTPS. Browser clients
+that send an Origin must match an entry in `CMGR_CORS_ORIGINS` exactly.
+
+- A read key can use `search`, `taxonomy` and `get_commission` with public visibility.
+- A write key also sees private work. Use `create_commission` for private intake,
+  `update_commission` for metadata and covers, and `set_focal_point` for image framing.
+  Lists replace all names in that field. These tools do not delete or publish works.
+- Use `get_commission` to choose a regular stage, then `upload_bytes` with
+  `commission_id`, `node_id`, `file_name` and standard `data_base64` (up to 2 MiB
+  decoded). Use a client that encodes the original bytes. Uploads inherit visibility.
+  A public destination requires explicit `allow_public: true`. Inspect the result
+  before retrying a write. Use the CLI below for large files and duplicate checks.
+
+Writes take effect immediately. Require confirmation in the client. A write key also
+grants broad REST access, so revoke it in **Settings → API keys** when finished.
+
 ## Agent uploads
 
 Create a dedicated write key in **Settings → API keys** on the running site.
