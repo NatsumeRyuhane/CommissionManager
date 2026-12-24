@@ -55,6 +55,7 @@
   reshuffle on demand or reload, and remember explicit date/title choices.
   Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
+- [x] Revalidate the gallery HTML on reload so new builds replace stale menus.
 
 ### Frontend
 - [x] Vite + React + TS scaffold
