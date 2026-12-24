@@ -21,6 +21,8 @@ from app.models import (
     Label,
     LabelAlias,
     LabelType,
+    Source,
+    SourceAlias,
     UploadSession,
     Visibility,
     VisibilityPreset,
@@ -133,6 +135,26 @@ class VisibilityContext:
 # Resolution rules: an input string matches a row when it equals (case-insensitive)
 # either the row's `name` or one of its aliases. Names are stored as the user typed
 # them; the lowercased form is compared via func.lower / the alias_lower column.
+
+
+def resolve_source(db: Session, name: str) -> Source | None:
+    needle = name.lower()
+    return db.scalar(select(Source).where(
+        (func.lower(Source.name) == needle) | Source.aliases.any(SourceAlias.alias_lower == needle)
+    ))
+
+
+def _resolve_sources(db: Session, names: list[str]) -> list[Source]:
+    sources = []
+    for name in names:
+        source = resolve_source(db, name)
+        if source is None:
+            source = Source(name=name)
+            db.add(source)
+            db.flush()
+        if source not in sources:
+            sources.append(source)
+    return sources
 
 
 def resolve_label(db: Session, name: str) -> Label | None:
@@ -298,7 +320,6 @@ def create_commission(db: Session, data: CommissionCreate) -> Commission:
         description=data.description,
         rating=data.rating,
         status=data.status,
-        source=data.source,
         confirmed_at=data.confirmed_at,
         price_amount=data.price_amount,
         price_currency=data.price_currency,
@@ -336,6 +357,7 @@ def create_commission(db: Session, data: CommissionCreate) -> Commission:
     _apply_labels(db, commission, data.tag_names, LabelType.tag)
     commission.characters = [get_or_create_character(db, n) for n in data.character_names]
     commission.artists = [get_or_create_artist(db, n) for n in data.artist_names]
+    commission.sources = _resolve_sources(db, data.source_names or [])
 
     db.commit()
     db.refresh(commission)
@@ -344,10 +366,15 @@ def create_commission(db: Session, data: CommissionCreate) -> Commission:
 
 def update_commission(db: Session, commission: Commission, data: CommissionUpdate) -> Commission:
     meta = commission.meta
-    # An explicit null or blank clears these fields. Omission preserves them.
-    for field in ("title", "source"):
-        if field in data.model_fields_set:
-            setattr(meta, field, getattr(data, field))
+    if "title" in data.model_fields_set:
+        meta.title = data.title
+    if data.source_names is not None:
+        if "source" in data.model_fields_set and len(commission.sources) > 1:
+            # Legacy editors echo the null single-source projection during autosave.
+            if data.source:
+                raise HTTPException(status_code=409, detail="Edit multiple sources with source_names")
+        else:
+            commission.sources = _resolve_sources(db, data.source_names)
     for field in (
         "description",
         "rating",
@@ -622,12 +649,12 @@ def _effective_field_public(
     return override if override is not None else context.fields[field]
 
 
-def visible_source(
+def visible_sources(
     commission: Commission, context: VisibilityContext, include_private: bool
-) -> str | None:
+) -> list[str]:
     if not include_private and not _effective_field_public(commission, "source", context):
-        return None
-    return commission.meta.source if commission.meta else None
+        return []
+    return [s.name for s in commission.sources]
 
 
 def categories_of(commission: Commission) -> list[str]:
@@ -877,6 +904,7 @@ def serialize_detail(
     base = serialize_list_item(commission, visibility_context, include_private).model_dump()
     meta = commission.meta
 
+    sources = visible_sources(commission, visibility_context, include_private)
     return CommissionDetail(
         **base,
         description=(
@@ -885,7 +913,8 @@ def serialize_detail(
             and (include_private or _effective_field_public(commission, "description", visibility_context))
             else None
         ),
-        source=visible_source(commission, visibility_context, include_private),
+        sources=sources,
+        source=sources[0] if len(sources) == 1 else None,
         confirmed_at=(
             meta.confirmed_at
             if meta
@@ -956,10 +985,12 @@ def serialize_commission_visibility(
 def serialize_copy_json(commission: Commission) -> CopyJsonOut:
     meta = commission.meta
     cats = categories_of(commission)
+    sources = [s.name for s in commission.sources]
     return CopyJsonOut(
         id=commission.id,
         title=(meta.title if meta else None) or f"#{commission.id}",
-        source=meta.source if meta else None,
+        sources=sources,
+        source=sources[0] if len(sources) == 1 else None,
         confirmed_at=meta.confirmed_at if meta else None,
         category=cats[0] if cats else None,
         rating=meta.rating if meta else None,

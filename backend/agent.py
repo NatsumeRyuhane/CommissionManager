@@ -108,10 +108,9 @@ def parse_args(argv):
             continue
         command.add_argument("--title")
         command.add_argument("--description")
-        command.add_argument("--source")
         command.add_argument("--rating", choices=["general", "mature", "adult"])
         command.add_argument("--status", choices=["ongoing", "completed"])
-        for field in ("category", "tag", "artist", "character"):
+        for field in ("category", "tag", "artist", "character", "source"):
             command.add_argument("--" + field, action="append", dest=field + "_names")
         if name == "create":
             command.add_argument("--stage", action="append", dest="node_names")
@@ -277,7 +276,10 @@ def run(client, args):
     if args.command == "status":
         return {**me, "site": str(client.base_url)}
     if args.command == "taxonomy":
-        return {k: request(client, "GET", k) for k in ("labels", "artists", "characters")}
+        kinds = ["labels", "artists", "characters"]
+        if me["can_write"]:
+            kinds.append("sources")
+        return {k: request(client, "GET", k) for k in kinds}
     if args.command == "show":
         return request(client, "GET", f"commissions/{args.commission}")
     fields = {
@@ -285,6 +287,8 @@ def run(client, args):
         for k, v in vars(args).items()
         if k not in {"command", "apply", "commission"} and v is not None
     }
+    if "source_names" in fields:
+        fields["source_names"] = [s.strip() for s in fields["source_names"] if s.strip()]
     if args.command == "search":
         return request(client, "GET", "commissions", params=fields)
     if not me["can_write"]:

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.v1.crud import resolve_artist, resolve_character, resolve_label
+from app.api.v1.crud import resolve_artist, resolve_character, resolve_label, resolve_source
 from app.auth.deps import Principal, require_edit
 from app.db import get_db
 from app.models import (
@@ -15,6 +15,8 @@ from app.models import (
     Label,
     LabelAlias,
     LabelType,
+    Source,
+    SourceAlias,
 )
 from app.schemas import (
     AliasCreate,
@@ -27,6 +29,9 @@ from app.schemas import (
     LabelCreate,
     LabelOut,
     LabelUpdate,
+    SourceAliasIn,
+    SourceNameIn,
+    SourceOut,
 )
 
 router = APIRouter(tags=["lookups"])
@@ -685,5 +690,89 @@ def delete_artist_alias(
     row = db.get(ArtistAlias, alias_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alias not found")
+    db.delete(row)
+    db.commit()
+
+
+# Sources and their aliases are private. Public filters use /commissions/sources.
+@router.get("/sources", response_model=list[SourceOut])
+def list_sources(
+    q: str | None = None,
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_edit),
+):
+    stmt = select(Source).options(selectinload(Source.aliases)).order_by(Source.name)
+    if needle := _typeahead_needle(q or ""):
+        stmt = stmt.where(
+            func.lower(Source.name).like(needle, escape="\\")
+            | Source.aliases.any(SourceAlias.alias_lower.like(needle, escape="\\"))
+        )
+    return db.scalars(stmt).all()
+
+
+def _source_or_404(db: Session, source_id: int) -> Source:
+    row = db.get(Source, source_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Source not found")
+    return row
+
+
+def _check_source_name(db: Session, name: str, current: Source | None = None) -> None:
+    if current and current.name.lower() == name.lower():
+        return
+    if resolve_source(db, name) is not None:
+        raise HTTPException(status_code=409, detail=f'"{name}" is already a source name or alias')
+
+
+@router.post("/sources", response_model=SourceOut, status_code=201)
+def create_source(
+    body: SourceNameIn, db: Session = Depends(get_db), _: Principal = Depends(require_edit)
+):
+    _check_source_name(db, body.name)
+    row = Source(name=body.name)
+    db.add(row)
+    db.commit()
+    return row
+
+
+@router.patch("/sources/{source_id}", response_model=SourceOut)
+def update_source(
+    source_id: int, body: SourceNameIn,
+    db: Session = Depends(get_db), _: Principal = Depends(require_edit),
+):
+    row = _source_or_404(db, source_id)
+    _check_source_name(db, body.name, row)
+    row.name = body.name
+    db.commit()
+    return row
+
+
+@router.delete("/sources/{source_id}", status_code=204)
+def delete_source(
+    source_id: int, db: Session = Depends(get_db), _: Principal = Depends(require_edit)
+):
+    db.delete(_source_or_404(db, source_id))
+    db.commit()
+
+
+@router.post("/sources/{source_id}/aliases", response_model=SourceOut, status_code=201)
+def add_source_alias(
+    source_id: int, body: SourceAliasIn,
+    db: Session = Depends(get_db), _: Principal = Depends(require_edit),
+):
+    row = _source_or_404(db, source_id)
+    _check_source_name(db, body.alias)
+    row.aliases.append(SourceAlias(alias=body.alias, alias_lower=body.alias.lower()))
+    db.commit()
+    return row
+
+
+@router.delete("/source-aliases/{alias_id}", status_code=204)
+def delete_source_alias(
+    alias_id: int, db: Session = Depends(get_db), _: Principal = Depends(require_edit)
+):
+    row = db.get(SourceAlias, alias_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Source alias not found")
     db.delete(row)
     db.commit()

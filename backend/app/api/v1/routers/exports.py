@@ -23,6 +23,7 @@ from app.models import (
     CommissionFile,
     CommissionNode,
     Label,
+    Source,
     StorageObject,
     VisibilityStageDefault,
     WebhookEndpoint,
@@ -44,6 +45,7 @@ def export_database(
             selectinload(Commission.labels),
             selectinload(Commission.characters),
             selectinload(Commission.artists),
+            selectinload(Commission.sources),
             selectinload(Commission.nodes)
             .selectinload(CommissionNode.files)
             .selectinload(CommissionFile.storage_object),
@@ -63,6 +65,10 @@ def export_database(
         "artists": [
             {"id": row.id, "name": row.name, "info_xml": row.info_xml}
             for row in db.scalars(select(Artist).order_by(Artist.id))
+        ],
+        "sources": [
+            {"id": row.id, "name": row.name, "aliases": [a.alias for a in row.aliases]}
+            for row in db.scalars(select(Source).options(selectinload(Source.aliases)).order_by(Source.id))
         ],
         "storage_objects": [
             {
@@ -110,6 +116,7 @@ def export_files(
         .options(
             selectinload(Commission.meta),
             selectinload(Commission.artists),
+            selectinload(Commission.sources),
             selectinload(Commission.nodes)
             .selectinload(CommissionNode.files)
             .selectinload(CommissionFile.storage_object),
@@ -185,7 +192,7 @@ def _commission_export(commission: Commission) -> dict[str, object]:
             "description": meta.description,
             "rating": meta.rating.value,
             "cover_file_id": meta.cover_file_id,
-            "source": meta.source,
+            "source": commission.sources[0].name if len(commission.sources) == 1 else None,
             "confirmed_at": meta.confirmed_at,
             "price_amount": meta.price_amount,
             "price_currency": meta.price_currency,
@@ -197,6 +204,7 @@ def _commission_export(commission: Commission) -> dict[str, object]:
         "labels": [{"id": row.id, "name": row.name, "type": row.type.value} for row in commission.labels],
         "characters": [{"id": row.id, "name": row.name} for row in commission.characters],
         "artists": [{"id": row.id, "name": row.name} for row in commission.artists],
+        "sources": [{"id": row.id, "name": row.name} for row in commission.sources],
         "nodes": [_node_export(row) for row in commission.nodes],
     }
 

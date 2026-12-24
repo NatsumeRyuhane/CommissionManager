@@ -322,3 +322,6 @@ def test_commission_source(cli):
     assert cli("update", cid, "--source", "  ", "--apply")["source"] is None
     assert cli("search", "--sources", "QQ") == []
     assert cli("search", "--sources", "__none__")[0]["id"] == created["id"]
+    updated = cli("update", cid, "--source", "QQ", "--source", "Bluesky", "--apply")
+    assert set(updated["sources"]) == {"QQ", "Bluesky"}
+    assert {s["name"] for s in cli("taxonomy")["sources"]} == {"QQ", "Bluesky"}

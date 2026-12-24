@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import (
     CommissionStatus,
@@ -351,7 +351,8 @@ class CommissionListItem(BaseModel):
 
 class CommissionDetail(CommissionListItem):
     description: str | None = None
-    source: str | None = None
+    sources: list[str] = []
+    source: str | None = None  # Compatibility for single-source clients.
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -368,15 +369,42 @@ def _clean_source(value: str) -> str | None:
     return value or None
 
 
-Source = Annotated[str, AfterValidator(_clean_source)]
+SourceName = Annotated[str, AfterValidator(_strip_required), AfterValidator(_clean_source)]
 
 
-class CommissionCreate(BaseModel):
+class SourceNameIn(BaseModel):
+    name: SourceName
+
+
+class SourceAliasIn(BaseModel):
+    alias: SourceName
+
+
+class SourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    aliases: list[_AliasOut] = []
+
+
+class _SourceFields(BaseModel):
+    source_names: list[SourceName] | None = None
+    source: Annotated[str, AfterValidator(_clean_source)] | None = None
+
+    @model_validator(mode="after")
+    def normalize_source(self):
+        if "source" in self.model_fields_set:
+            if self.source_names is not None:
+                raise ValueError("Specify either source_names or source")
+            self.source_names = [self.source] if self.source else []
+        return self
+
+
+class CommissionCreate(_SourceFields):
     title: str | None = None
     description: str | None = None
     rating: Rating = Rating.general
     status: CommissionStatus = CommissionStatus.ongoing
-    source: Source | None = None
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -395,12 +423,11 @@ class CommissionCreate(BaseModel):
         return title.strip() or None
 
 
-class CommissionUpdate(BaseModel):
+class CommissionUpdate(_SourceFields):
     title: str | None = None
     description: str | None = None
     rating: Rating | None = None
     status: CommissionStatus | None = None
-    source: Source | None = None
     confirmed_at: datetime | None = None
     price_amount: Decimal | None = None
     price_currency: str | None = None
@@ -425,7 +452,8 @@ class CommissionUpdate(BaseModel):
 class CopyJsonOut(BaseModel):
     id: int
     title: str
-    source: str | None = None
+    sources: list[str] = []
+    source: str | None = None  # Compatibility for single-source clients.
     confirmed_at: datetime | None = None
     category: str | None = None
     rating: Rating

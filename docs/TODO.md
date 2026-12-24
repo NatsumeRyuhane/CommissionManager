@@ -305,8 +305,10 @@
     concrete values supplied alongside it. Surfaced as a `(none)` chip in each
     of those popover groups (`crud.matches_multi_filter`)
 - [x] UX pass: persistent gallery filters + edit-page auto-save
-  - Optional commission source with private defaults, per-work visibility, source
-    suggestions and filtering (including unset values) in the API.
+  - Commission sources use reusable names and aliases with multiple selections,
+    private defaults, per-work visibility, and filtering including unset values.
+    Existing values migrate automatically. The API accepts `source_names` and
+    returns `sources`. The CLI accepts repeated `--source` options.
   - Source autocompletes previously used channels in the editor and autosaves
     alongside price and confirmation date. Public sources appear on the detail page.
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
