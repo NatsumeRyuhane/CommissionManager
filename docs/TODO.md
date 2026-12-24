@@ -53,7 +53,9 @@
 - [x] Config: all settings required from env / `.env` (no in-code defaults); `.env.example` committed
 - [x] Gallery starts on Random. Keep the shuffle across navigation and 24-item pages,
   reshuffle on demand or reload, and remember explicit date/title choices.
+  Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
+- [x] Revalidate the gallery HTML on reload so new builds replace stale menus.
 
 ### Frontend
 - [x] Vite + React + TS scaffold
@@ -232,9 +234,9 @@
     plumbing) — the topmost stage is the most recent update, so the "date" sort,
     date_from/date_to filters, and character-page recency derive from the topmost stage's
     start date (fallback: created_at). Copy-JSON loses its `date` key
-  - SFW by default: a General/Mature/Adult content gate in the gallery top controls,
-    cumulative (Mature ⊇ General, Adult ⊇ all), persisted in localStorage; popover rating
-    filters are pruned/disabled above the gate
+  - The toolbar and popup share independent General, Mature and Adult filters.
+    The gallery starts on General and resets to General. Turning all ratings
+    off shows a prompt to select a rating.
   - Search & filter popover gains Tags, Characters, and Artists chip groups
 - [x] Live-togglable direct-to-S3 uploads (issue #26)
   - `app_settings.allow_direct_upload` (Settings → Storage toggle, default off);
@@ -310,11 +312,12 @@
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.
+    Admins can reorder groups in Settings → Site. The gallery uses that order for
+    everyone while filter selections stay local to each browser.
   - Gallery search/filter selections (query, category/tag/character/artist
     chips, rating + status picks, sort/order) persist to `localStorage`
     (`cmgr:gallery-filters`) so reopening the gallery restores the last view.
-    The rating gate keeps its own key and persisted rating picks above the
-    current ceiling are pruned on hydrate
+    Existing explicit rating picks carry over to the shared selector.
   - **Breaking (UX):** the edit page has no manual Save. Metadata, the staged
     cover focal, and visibility edits are buffered and flushed 5 s after the
     last change, applied to the backend one unit at a time. A passive status

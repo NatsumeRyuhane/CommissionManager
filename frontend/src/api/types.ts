@@ -236,7 +236,13 @@ export interface StorageSettings {
   configurable_via: string;
 }
 
+export const DEFAULT_FILTER_ORDER = [
+  "rating", "status", "sources", "categories", "characters", "tags", "artists",
+] as const;
+export type FilterGroup = (typeof DEFAULT_FILTER_ORDER)[number];
+
 export interface SiteSettings {
+  filter_order: FilterGroup[];
   site_title: string;
   /** Stage template for new commissions, display order (first = topmost). */
   default_stage_names: string[];
@@ -248,6 +254,7 @@ export interface SiteSettings {
 }
 
 export interface SiteSettingsUpdate {
+  filter_order?: FilterGroup[];
   site_title?: string | null;
   default_stage_names?: string[] | null;
   allow_public_original_download?: boolean | null;

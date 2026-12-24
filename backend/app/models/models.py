@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     Numeric,
     String,
     Text,
@@ -182,6 +183,7 @@ class AppSettings(Base):
     site_title: Mapped[str] = mapped_column(
         String(120), nullable=False, default="Commissions"
     )
+    filter_order: Mapped[list[str] | None] = mapped_column(JSON)
     # comma-separated lifecycle stage names applied to new commissions,
     # in display order (first = topmost)
     default_stage_names: Mapped[str] = mapped_column(

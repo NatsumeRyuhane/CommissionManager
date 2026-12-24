@@ -88,6 +88,8 @@ def update_site_settings(
     row = crud.ensure_app_settings(db)
     if body.site_title is not None:
         row.site_title = body.site_title
+    if body.filter_order is not None:
+        row.filter_order = body.filter_order
     _apply_shared_settings(row, body)
     if body.allow_direct_upload is not None:
         # Block enabling at runtime when the deployment-level kill switch is off

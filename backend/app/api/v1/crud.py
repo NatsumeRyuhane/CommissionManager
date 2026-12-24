@@ -28,6 +28,7 @@ from app.models import (
 )
 from app.storage import StorageBackendDriver, get_storage
 from app.schemas import (
+    DEFAULT_FILTER_ORDER,
     CommissionCreate,
     CommissionDetail,
     CommissionListItem,
@@ -459,7 +460,11 @@ def ensure_app_settings(db: Session) -> AppSettings:
 
 
 def site_settings_out(settings: AppSettings | None) -> SiteSettingsOut:
+    # Preserve custom order when new groups are added to the gallery.
+    saved = (settings.filter_order or []) if settings else []
+    known = [key for key in saved if key in DEFAULT_FILTER_ORDER]
     return SiteSettingsOut(
+        filter_order=list(dict.fromkeys([*known, *DEFAULT_FILTER_ORDER])),
         site_title=settings.site_title if settings is not None else DEFAULT_SITE_TITLE,
         default_stage_names=split_stage_names(
             settings.default_stage_names if settings is not None else DEFAULT_STAGE_NAMES

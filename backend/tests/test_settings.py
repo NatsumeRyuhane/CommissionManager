@@ -52,6 +52,31 @@ def test_site_settings_are_admin_patchable(admin_client: TestClient):
     assert fetched.json()["site_title"] == "Heiyao's commissions"
 
 
+def test_gallery_filter_order_is_site_wide_and_requires_a_permutation(admin_client: TestClient):
+    url = "/api/v1/settings/site"
+    default = ["rating", "status", "sources", "categories", "characters", "tags", "artists"]
+    assert admin_client.get(url).json()["filter_order"] == default
+    custom = default[::-1]
+    key = _create_key(admin_client, name="writer", scopes=["write"])
+    denied = admin_client.patch(
+        url, json={"filter_order": custom}, headers={"X-API-Key": key["full_key"]}
+    )
+    assert denied.status_code == 403
+    saved = admin_client.patch(url, json={"filter_order": custom})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["filter_order"] == custom
+    for invalid in ([], custom[:-1], custom + ["status"], custom[:-1] + ["other"],
+                    custom[:-1] + [custom[0]]):
+        assert admin_client.patch(url, json={"filter_order": invalid}).status_code == 422
+    renamed = admin_client.patch(url, json={"site_title": "New title"})
+    assert renamed.json()["filter_order"] == custom
+    export = admin_client.get("/api/v1/exports/database.json").json()
+    assert export["settings"]["filter_order"] == custom
+    admin_client.cookies.clear()
+    assert admin_client.get(url).json()["filter_order"] == custom
+    assert admin_client.patch(url, json={"filter_order": default}).status_code == 401
+
+
 def test_default_stage_template_applies_to_new_commissions(admin_client: TestClient):
     templated = admin_client.post("/api/v1/commissions", json={"title": "From template"})
     assert templated.status_code == 201, templated.text
