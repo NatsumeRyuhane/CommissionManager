@@ -305,10 +305,15 @@
     concrete values supplied alongside it. Surfaced as a `(none)` chip in each
     of those popover groups (`crud.matches_multi_filter`)
 - [x] UX pass: persistent gallery filters + edit-page auto-save
-  - Optional commission source with private defaults, per-work visibility, source
-    suggestions and filtering (including unset values) in the API.
-  - Source autocompletes previously used channels in the editor and autosaves
-    alongside price and confirmation date. Public sources appear on the detail page.
+  - Commission sources use reusable names and aliases with multiple selections,
+    private defaults, per-work visibility, and filtering including unset values.
+    Existing values migrate automatically. The API accepts `source_names` and
+    returns `sources`. The CLI accepts repeated `--source` options.
+  - Source uses the same chip picker as tags and appears directly below Artists
+    when editing or viewing a commission. Manage names and aliases in Settings → Sources.
+  - The editor flags missing platform handles under Source and links to the
+    artist in Settings. Handles use the canonical source name (e.g. 米画师).
+    Source aliases are for picker searches only.
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.

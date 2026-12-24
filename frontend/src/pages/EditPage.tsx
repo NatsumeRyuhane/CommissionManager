@@ -15,6 +15,7 @@ import type {
   Visibility,
   VisibilityFieldKey,
 } from "../api/types";
+import { ArtistHandleHints } from "../components/ArtistHandleHints";
 import { Chip } from "../components/Chip";
 import { CopyJsonButton } from "../components/CopyJsonButton";
 import { CoverFocalEditor, type StagedFocal } from "../components/CoverFocalEditor";
@@ -24,7 +25,6 @@ import { TaxonomyPicker } from "../components/TaxonomyPicker";
 import { Crumb, TopBar } from "../components/TopBar";
 import { FieldVisibilityToggle, VisibilityToggle } from "../components/VisibilityToggle";
 import { useAuth } from "../hooks/useAuth";
-import { useSources } from "../hooks/useSources";
 
 const RATINGS: { value: Rating; label: string }[] = [
   { value: "general", label: "General" },
@@ -70,7 +70,6 @@ type SaveStatus = "saved" | "dirty" | "saving" | "error";
 interface MetaFields {
   title: string;
   description: string;
-  source: string;
   confirmedAt: string;
   priceAmount: string;
   priceCurrency: string;
@@ -80,6 +79,7 @@ interface MetaFields {
   tags: string[];
   characters: string[];
   artists: string[];
+  sources: string[];
 }
 
 /** Build the PATCH body from the live form fields. Kept pure so the same shape
@@ -88,7 +88,6 @@ function metaPayload(m: MetaFields): CommissionUpdate {
   return {
     title: m.title.trim() || null,
     description: m.description || null,
-    source: m.source.trim() || null,
     confirmed_at: m.confirmedAt || null,
     price_amount: m.priceAmount || null,
     price_currency: m.priceAmount ? m.priceCurrency : null,
@@ -98,6 +97,7 @@ function metaPayload(m: MetaFields): CommissionUpdate {
     tag_names: m.tags,
     character_names: m.characters,
     artist_names: m.artists,
+    source_names: m.sources,
   };
 }
 
@@ -107,7 +107,6 @@ function fieldsFromDetail(d: CommissionDetail): MetaFields {
   return {
     title: d.title ?? "",
     description: d.description ?? "",
-    source: d.source ?? "",
     confirmedAt: d.confirmed_at ? d.confirmed_at.slice(0, 10) : "",
     priceAmount: d.price_amount ?? "",
     priceCurrency: d.price_currency ?? "USD",
@@ -117,6 +116,7 @@ function fieldsFromDetail(d: CommissionDetail): MetaFields {
     tags: d.tags,
     characters: d.characters,
     artists: d.artists,
+    sources: d.sources,
   };
 }
 
@@ -157,8 +157,6 @@ export function EditPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const sourceOptions = useSources();
-  const [source, setSource] = useState("");
   const [confirmedAt, setConfirmedAt] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("USD");
@@ -168,6 +166,7 @@ export function EditPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [characters, setCharacters] = useState<string[]>([]);
   const [artists, setArtists] = useState<string[]>([]);
+  const [sources, setSources] = useState<string[]>([]);
 
   // Mirror of GET /visibility — mutated in place by every inline toggle and
   // shipped back wholesale on the next auto-save pass. Lookups by field name
@@ -286,7 +285,6 @@ export function EditPage() {
     const f = fieldsFromDetail(commission);
     setTitle(f.title);
     setDescription(f.description);
-    setSource(f.source);
     setConfirmedAt(f.confirmedAt);
     setPriceAmount(f.priceAmount);
     setPriceCurrency(f.priceCurrency);
@@ -296,6 +294,7 @@ export function EditPage() {
     setTags(f.tags);
     setCharacters(f.characters);
     setArtists(f.artists);
+    setSources(f.sources);
     // (Visibility is owned by the background fetch above, not set here.)
     // Re-baseline the auto-save bookkeeping against the freshly loaded snapshot.
     // This doubles as the discard path (refresh-from-server), so any buffered or
@@ -322,7 +321,6 @@ export function EditPage() {
     return {
       title,
       description,
-      source,
       confirmedAt,
       priceAmount,
       priceCurrency,
@@ -332,6 +330,7 @@ export function EditPage() {
       tags,
       characters,
       artists,
+      sources,
     };
   }
 
@@ -348,7 +347,6 @@ export function EditPage() {
     initialLoading,
     title,
     description,
-    source,
     confirmedAt,
     priceAmount,
     priceCurrency,
@@ -358,6 +356,7 @@ export function EditPage() {
     tags,
     characters,
     artists,
+    sources,
   ]);
 
   // A staged cover-focal edit is a pending change; clearing it drops the unit.
@@ -752,32 +751,6 @@ export function EditPage() {
             onStage={setPendingFocal}
           />
           <FieldGroup
-            label={EDITABLE_FIELDS.source}
-            visibility={
-              fieldVis("source") && (
-                <FieldVisibilityToggle
-                  value={fieldVis("source")!.public}
-                  effective={fieldVis("source")!.effective_public}
-                  onChange={(v) => setFieldVisibility("source", v)}
-                  ariaLabel="Source visibility"
-                />
-              )
-            }
-          >
-            <input
-              className="field"
-              aria-label="Source"
-              placeholder="Bluesky, Twitter, QQ…"
-              autoComplete="off"
-              list="commission-sources"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            />
-            <datalist id="commission-sources">
-              {sourceOptions?.map((name) => <option key={name} value={name} />)}
-            </datalist>
-          </FieldGroup>
-          <FieldGroup
             label={EDITABLE_FIELDS.confirmed_at}
             visibility={
               fieldVis("confirmed_at") && (
@@ -939,6 +912,24 @@ export function EditPage() {
             }
           >
             <TaxonomyPicker kind="artist" values={artists} onChange={setArtists} />
+          </FieldGroup>
+          <FieldGroup
+            label={EDITABLE_FIELDS.source}
+            visibility={
+              fieldVis("source") && (
+                <FieldVisibilityToggle
+                  value={fieldVis("source")!.public}
+                  effective={fieldVis("source")!.effective_public}
+                  onChange={(v) => setFieldVisibility("source", v)}
+                  ariaLabel="Source visibility"
+                />
+              )
+            }
+          >
+            <TaxonomyPicker kind="source" values={sources} onChange={setSources} />
+            {canWrite && artists.length > 0 && sources.length > 0 && (
+              <ArtistHandleHints artists={artists} sources={sources} />
+            )}
           </FieldGroup>
         </aside>
           </>

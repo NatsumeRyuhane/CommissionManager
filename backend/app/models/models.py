@@ -105,6 +105,30 @@ class Character(Base):
         return self.page is not None
 
 
+class Source(Base):
+    __tablename__ = "sources"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    __table_args__ = (Index("uq_sources_name_lower", func.lower(name), unique=True),)
+
+    aliases: Mapped[list["SourceAlias"]] = relationship(
+        back_populates="source", cascade="all, delete-orphan", order_by="SourceAlias.alias_lower"
+    )
+
+
+class SourceAlias(Base):
+    __tablename__ = "source_aliases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    alias: Mapped[str] = mapped_column(String, nullable=False)
+    alias_lower: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    source: Mapped[Source] = relationship(back_populates="aliases")
+
+
 class Artist(Base):
     __tablename__ = "artists"
 
@@ -327,6 +351,7 @@ class Commission(Base):
     labels: Mapped[list[Label]] = relationship(secondary="commission_labels")
     characters: Mapped[list[Character]] = relationship(secondary="commission_characters")
     artists: Mapped[list[Artist]] = relationship(secondary="commission_artists")
+    sources: Mapped[list[Source]] = relationship(secondary="commission_sources", order_by=Source.name)
 
 
 class CommissionMetadata(Base):
@@ -352,7 +377,6 @@ class CommissionMetadata(Base):
     cover_file_id: Mapped[int | None] = mapped_column(
         ForeignKey("commission_files.id", use_alter=True, name="fk_meta_cover_file")
     )
-    source: Mapped[str | None] = mapped_column(String)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     price_amount: Mapped[float | None] = mapped_column(Numeric(12, 2))
     price_currency: Mapped[str | None] = mapped_column(String(3))
@@ -451,6 +475,17 @@ class CommissionCharacter(Base):
     )
     character_id: Mapped[int] = mapped_column(
         ForeignKey("characters.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class CommissionSource(Base):
+    __tablename__ = "commission_sources"
+
+    commission_id: Mapped[int] = mapped_column(
+        ForeignKey("commissions.id", ondelete="CASCADE"), primary_key=True
+    )
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
     )
 
 

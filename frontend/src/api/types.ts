@@ -81,7 +81,7 @@ export interface CommissionNode {
 
 export interface CommissionDetail extends CommissionListItem {
   description: string | null;
-  source: string | null;
+  sources: string[];
   confirmed_at: string | null;
   price_amount: string | null;
   price_currency: string | null;
@@ -96,7 +96,6 @@ export interface CommissionCreate {
   description?: string | null;
   rating?: Rating;
   status?: CommissionStatus;
-  source?: string | null;
   confirmed_at?: string | null;
   price_amount?: string | null;
   price_currency?: string | null;
@@ -105,6 +104,7 @@ export interface CommissionCreate {
   tag_names?: string[];
   character_names?: string[];
   artist_names?: string[];
+  source_names?: string[];
   node_names?: string[];
 }
 
@@ -176,6 +176,12 @@ export interface Character {
   name: string;
   aliases: AliasOut[];
   has_page: boolean;
+}
+
+export interface Source {
+  id: number;
+  name: string;
+  aliases: AliasOut[];
 }
 
 export interface Artist {

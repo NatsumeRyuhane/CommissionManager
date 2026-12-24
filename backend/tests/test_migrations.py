@@ -126,3 +126,31 @@ def test_migration_round_trip_upgrade_downgrade_upgrade(fresh_db_url: str):
 
     command.upgrade(cfg, "head")
     assert _current_revision(fresh_db_url) == head
+
+
+def test_source_taxonomy_preserves_existing_links_and_visibility(fresh_db_url: str):
+    cfg = _make_config(fresh_db_url)
+    command.upgrade(cfg, "f8a9ce176b32")
+    engine = create_engine(fresh_db_url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO commissions (id) SELECT generate_series(1, 89)"))
+        conn.execute(text("""
+            INSERT INTO commission_metadata (commission_id, rating, source, source_public_override)
+            SELECT id, 'general', CASE WHEN id <= 85 THEN '米画师'
+                WHEN id = 86 THEN ' QQ ' WHEN id = 87 THEN 'qq' WHEN id = 88 THEN ' ' END,
+                CASE WHEN id <= 85 THEN false WHEN id = 86 THEN true END
+            FROM commissions
+        """))
+    command.upgrade(cfg, "ab7c1d32948f")
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT s.name, m.source_public_override, count(*) FROM commission_metadata m
+            LEFT JOIN commission_sources cs USING (commission_id)
+            LEFT JOIN sources s ON cs.source_id = s.id
+            GROUP BY s.name, m.source_public_override
+        """))
+        assert set(rows) == {("米画师", False, 85), ("QQ", True, 1), ("QQ", None, 1), (None, None, 2)}
+    command.downgrade(cfg, "f8a9ce176b32")
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM commission_metadata WHERE source = '米画师'")) == 85
+    engine.dispose()

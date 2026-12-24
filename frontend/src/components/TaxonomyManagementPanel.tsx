@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import type { AliasOut, Character, Label, LabelType } from "../api/types";
 import { Chip } from "./Chip";
 
-export type ManagedKind = "category" | "tag" | "character";
+export type ManagedKind = "category" | "tag" | "character" | "source";
 
 interface Item {
   id: number;
@@ -22,7 +22,7 @@ interface Adapter {
   remove(id: number): Promise<void>;
   addAlias(id: number, alias: string): Promise<Item>;
   removeAlias(aliasId: number): Promise<void>;
-  chipKind: "cat" | "tag" | "char";
+  chipKind: "cat" | "tag" | "char" | "source";
   singular: string;
   plural: string;
 }
@@ -42,7 +42,7 @@ function toItem(row: Label | Character): Item {
 /**
  * Create an Adapter for managing the specified taxonomy kind.
  *
- * @param kind - The managed kind to adapt operations for: "category", "tag", or "character".
+ * @param kind - The managed kind to adapt operations for.
  * @returns An Adapter that performs listing, creation, renaming, deletion, and alias management for the given kind and exposes `chipKind`, `singular`, and `plural` metadata for UI rendering.
  */
 function adapterFor(kind: ManagedKind): Adapter {
@@ -58,6 +58,19 @@ function adapterFor(kind: ManagedKind): Adapter {
       chipKind: kind === "category" ? "cat" : "tag",
       singular: kind,
       plural: `${kind}s`,
+    };
+  }
+  if (kind === "source") {
+    return {
+      list: api.sources,
+      create: api.createSource,
+      rename: api.updateSource,
+      remove: api.deleteSource,
+      addAlias: api.addSourceAlias,
+      removeAlias: api.deleteSourceAlias,
+      chipKind: "source",
+      singular: "source",
+      plural: "sources",
     };
   }
   return {
@@ -80,11 +93,11 @@ interface PanelProps {
 }
 
 /**
- * Panel UI for managing taxonomy items of a given kind (categories, tags, or characters).
+ * Panel UI for managing taxonomy items of a given kind.
  *
  * Renders controls to list, filter, create, rename, delete items and manage their aliases; displays loading and error states and disables actions while operations are in flight.
  *
- * @param kind - Which taxonomy kind to manage: "category", "tag", or "character"
+ * @param kind - Which taxonomy kind to manage
  * @param title - Heading text shown at the top of the panel
  * @param description - Subheading/description text shown under the title
  * @returns The rendered React element for the taxonomy management panel
@@ -148,7 +161,7 @@ export function TaxonomyManagementPanel({ kind, title, description }: PanelProps
   }
 
   async function handleDelete(item: Item) {
-    if (!window.confirm(`Delete ${adapter.singular} "${item.name}"? Existing commissions keep their references until re-saved.`)) {
+    if (!window.confirm(`Delete ${adapter.singular} "${item.name}"? This will remove it from every commission that uses it.`)) {
       return;
     }
     const ok = await run(() => adapter.remove(item.id));

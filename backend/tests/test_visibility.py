@@ -373,6 +373,9 @@ def test_source_visibility_applies_to_suggestions_and_filters(admin_client: Test
     create("Twitter", public=True, private_work=True)
     assert admin_client.get(f"{base}/sources").json() == ["Bluesky", "QQ", "Twitter"]
     admin_client.cookies.clear()
+    assert admin_client.get("/api/v1/sources").status_code == 401
+    assert admin_client.get(f"{base}/{hidden}").json()["sources"] == []
+    assert admin_client.get(f"{base}/{shared}").json()["sources"] == ["Bluesky"]
     assert admin_client.get(f"{base}/{hidden}").json()["source"] is None
     assert admin_client.get(f"{base}/{shared}").json()["source"] == "Bluesky"
     assert admin_client.get(f"{base}/sources").json() == ["Bluesky"]

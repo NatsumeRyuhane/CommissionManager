@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Copy, Eye, EyeOff, Plus, X } from "lucide-react";
 
 import { api } from "../api/client";
@@ -28,6 +29,7 @@ type Tab =
   | "tags"
   | "characters"
   | "artists"
+  | "sources"
   | "api"
   | "visibility"
   | "storage"
@@ -54,7 +56,9 @@ const FIELD_ROWS: { key: VisibilityFieldKey; label: string; note?: string }[] = 
  */
 export function SettingsPage() {
   const { me, loading: authLoading } = useAuth();
-  const [tab, setTab] = useState<Tab>("site");
+  const { hash } = useLocation();
+  const artistTarget = /^#artist-\d+$/.test(hash) ? hash.slice(1) : null;
+  const [tab, setTab] = useState<Tab>(artistTarget ? "artists" : "site");
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [site, setSite] = useState<SiteSettings | null>(null);
   const [savedVisibility, setSavedVisibility] = useState<VisibilitySettings | null>(null);
@@ -172,6 +176,12 @@ export function SettingsPage() {
             onClick={() => setTab("artists")}
           >
             Artists
+          </button>
+          <button
+            className={`settings-tab ${tab === "sources" ? "active" : ""}`}
+            onClick={() => setTab("sources")}
+          >
+            Sources
           </button>
 
           <div className="settings-section-label">System</div>
@@ -322,7 +332,14 @@ export function SettingsPage() {
               description="Named characters that appear in commissions. Aliases let alternative names (i18n, nicknames) resolve to the same row."
             />
           )}
-          {tab === "artists" && <ArtistsPanel />}
+          {tab === "artists" && <ArtistsPanel target={artistTarget} />}
+          {tab === "sources" && (
+            <TaxonomyManagementPanel
+              kind="source"
+              title="Sources"
+              description="Where you arranged a commission, such as Bluesky, QQ or 米画师. Add aliases to find the same source by other names."
+            />
+          )}
           {tab === "exports" && <ExportsPanel />}
         </main>
       </div>

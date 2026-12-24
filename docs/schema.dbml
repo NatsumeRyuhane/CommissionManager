@@ -61,6 +61,18 @@ Table characters {
   Note: 'Characters that appear in commissions. Species filtering operates at the application layer via XML parsing, not the DB layer.'
 }
 
+Table sources {
+  id   integer [pk, increment]
+  name varchar [not null, Note: 'Case-insensitively unique channel name']
+}
+
+Table source_aliases {
+  id          integer [pk, increment]
+  source_id   integer [not null, ref: > sources.id]
+  alias       varchar [not null]
+  alias_lower varchar [not null, unique]
+}
+
 Table artists {
   id           integer  [pk, increment]
   name         varchar  [not null, Note: 'First-class column; used for DB-level search and filtering']
@@ -227,7 +239,6 @@ Table commission_metadata {
   rating          rating         [not null, default: 'general']
   status          commission_status [not null, default: 'ongoing', Note: 'Commission lifecycle status. New rows default to ongoing; rows predating the column were backfilled to completed.']
   cover_file_id   integer        [ref: - commission_files.id, Note: 'Nullable; must point to a commission_file where is_image = true']
-  source          varchar        [Note: 'Where the commission was arranged, e.g. Bluesky or QQ']
   confirmed_at    timestamp      [Note: 'When the commission was accepted/confirmed by the admin']
   price_amount    numeric(12, 2) [Note: 'Agreed commission price']
   price_currency  varchar(3)     [Note: 'ISO 4217 currency code, e.g. USD, JPY, CNY']
@@ -319,6 +330,15 @@ Table commission_characters {
   }
 
   Note: 'Many-to-many: a commission can feature multiple characters.'
+}
+
+Table commission_sources {
+  commission_id integer [not null, ref: > commissions.id]
+  source_id     integer [not null, ref: > sources.id]
+
+  indexes {
+    (commission_id, source_id) [pk]
+  }
 }
 
 Table commission_artists {

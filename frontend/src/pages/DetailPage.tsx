@@ -185,11 +185,6 @@ export function DetailPage() {
             {/* Rail visibility row removed for the same reason as the crumb
                 chip — anything on this page is public by construction. */}
 
-            {data.source && (
-              <MetaBlock label="Source">
-                <span style={{ overflowWrap: "anywhere" }}>{data.source}</span>
-              </MetaBlock>
-            )}
             {canWrite && data.confirmed_at && (
               <MetaRow label="Confirmed" value={data.confirmed_at.slice(0, 10)} pub={false} />
             )}
@@ -218,6 +213,11 @@ export function DetailPage() {
             {data.artists.length > 0 && (
               <MetaBlock label="Artists">
                 {data.artists.map((a) => <Chip key={a} kind="artist">{a}</Chip>)}
+              </MetaBlock>
+            )}
+            {data.sources.length > 0 && (
+              <MetaBlock label="Source">
+                {data.sources.map((s) => <Chip key={s} kind="source">{s}</Chip>)}
               </MetaBlock>
             )}
           </div>

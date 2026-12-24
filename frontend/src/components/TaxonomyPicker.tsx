@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import type { LabelType } from "../api/types";
 import { Chip } from "./Chip";
 
-export type TaxonomyKind = "category" | "tag" | "character" | "artist";
+export type TaxonomyKind = "category" | "tag" | "character" | "artist" | "source";
 
 interface Match {
   id: number;
@@ -17,7 +17,7 @@ interface Adapter {
   search(q: string): Promise<Match[]>;
   create(name: string): Promise<Match>;
   addAlias(id: number, alias: string): Promise<Match>;
-  chipKind: "cat" | "tag" | "char" | "artist";
+  chipKind: "cat" | "tag" | "char" | "artist" | "source";
   label: string;
 }
 
@@ -38,7 +38,7 @@ function toMatch(row: {
 /**
  * Create an Adapter that exposes search/create/addAlias operations and UI metadata for the specified taxonomy kind.
  *
- * @param kind - The taxonomy kind to adapt (`"category"`, `"tag"`, `"character"`, or `"artist"`).
+ * @param kind - The taxonomy kind to adapt.
  * @returns An Adapter object with:
  *  - `search(q)` — finds matching `Match` entries for the given query.
  *  - `create(name)` — creates a new entry with the given name and returns its canonical `Match`.
@@ -69,6 +69,14 @@ function adapterFor(kind: TaxonomyKind): Adapter {
         chipKind: "char",
         label: "character",
       };
+    case "source":
+      return {
+        search: async (q) => (await api.sources(q)).map(toMatch),
+        create: async (name) => toMatch(await api.createSource(name)),
+        addAlias: async (id, alias) => toMatch(await api.addSourceAlias(id, alias)),
+        chipKind: "source",
+        label: "source",
+      };
     case "artist":
       return {
         search: async (q) => (await api.artists({ q })).map(toMatch),
@@ -93,7 +101,7 @@ interface TaxonomyPickerProps {
  * Render a multi-value taxonomy picker that supports debounced searching, selecting existing matches,
  * creating new taxonomy entries, and adding an alias to an existing entry.
  *
- * @param kind - Which taxonomy to operate on (`"category" | "tag" | "character" | "artist"`). Chooses API endpoints and UI labels.
+ * @param kind - Which taxonomy to operate on (`"category" | "tag" | "character" | "artist" | "source"`). Chooses API endpoints and UI labels.
  * @param values - Current list of selected canonical names.
  * @param onChange - Called with the updated list of canonical names when selection changes.
  * @param placeholder - Optional input placeholder text; if omitted a sensible default based on `kind` is used.

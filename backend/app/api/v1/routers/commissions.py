@@ -18,6 +18,7 @@ from app.models import (
     CommissionLike,
     CommissionMetadata,
     CommissionNode,
+    Source,
     StorageObject,
     Visibility,
 )
@@ -44,6 +45,7 @@ def _load_all(db: Session) -> list[Commission]:
         selectinload(Commission.labels),
         selectinload(Commission.characters),
         selectinload(Commission.artists),
+        selectinload(Commission.sources),
         selectinload(Commission.nodes)
         .selectinload(CommissionNode.files)
         .joinedload(CommissionFile.storage_object)
@@ -61,6 +63,7 @@ def _get_one(db: Session, commission_id: int) -> Commission:
             selectinload(Commission.labels),
             selectinload(Commission.characters),
             selectinload(Commission.artists),
+            selectinload(Commission.sources),
             selectinload(Commission.nodes),
         )
     )
@@ -113,7 +116,7 @@ def list_commissions(
     visibility_context = crud.load_visibility_context(db)
     fields = {s.strip() for s in search_in.split(",") if s.strip()}
 
-    selected_sources = {s.casefold() for s in sources}
+    selected_sources = [s.casefold() for s in sources]
 
     def keep(c: Commission) -> bool:
         meta = c.meta
@@ -137,8 +140,8 @@ def list_commissions(
         if not crud.matches_multi_filter(artists, [a.name for a in c.artists]):
             return False
         if selected_sources:
-            source = crud.visible_source(c, visibility_context, _can_view_private(principal))
-            if (source.casefold() if source else crud.NONE_SENTINEL) not in selected_sources:
+            visible = crud.visible_sources(c, visibility_context, _can_view_private(principal))
+            if not crud.matches_multi_filter(selected_sources, [s.casefold() for s in visible]):
                 return False
         if rating and (not meta or meta.rating.value not in rating):
             return False
@@ -206,7 +209,7 @@ def list_sources(
     """Only suggest sources the caller can see, independent of gallery pagination."""
     meta = CommissionMetadata
     if _can_view_private(principal):
-        sources = db.scalars(select(meta.source).where(meta.source.is_not(None)).distinct())
+        sources = db.scalars(select(Source.name).select_from(Commission).join(Commission.sources).distinct())
     else:
         context = crud.load_visibility_context(db)
         # Skip private fields before loading the stages needed to check public visibility.
@@ -214,19 +217,20 @@ def list_sources(
             select(Commission)
             .join(Commission.meta)
             .where(
-                meta.source.is_not(None),
+                Commission.sources.any(),
                 func.coalesce(meta.source_public_override, context.fields["source"]),
             )
             .options(
                 contains_eager(Commission.meta),
+                selectinload(Commission.sources),
                 selectinload(Commission.nodes).selectinload(CommissionNode.files),
             )
         )
-        sources = (c.meta.source for c in db.scalars(stmt) if crud.publicly_visible(c, context))
-    names = {}
-    for source in sorted(sources):
-        names.setdefault(source.casefold(), source)
-    return sorted(names.values(), key=str.casefold)
+        sources = {
+            source.name for c in db.scalars(stmt) if crud.publicly_visible(c, context)
+            for source in c.sources
+        }
+    return sorted(sources, key=str.casefold)
 
 
 @router.get("/{commission_id}", response_model=CommissionDetail)
