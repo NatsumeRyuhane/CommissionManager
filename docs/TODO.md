@@ -311,6 +311,9 @@
     returns `sources`. The CLI accepts repeated `--source` options.
   - Source uses the same chip picker as tags and appears directly below Artists
     when editing or viewing a commission. Manage names and aliases in Settings → Sources.
+  - The editor flags missing platform handles under Source and links to the
+    artist in Settings. Handles use the canonical source name (e.g. 米画师).
+    Source aliases are for picker searches only.
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.

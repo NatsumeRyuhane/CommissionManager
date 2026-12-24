@@ -15,6 +15,7 @@ import type {
   Visibility,
   VisibilityFieldKey,
 } from "../api/types";
+import { ArtistHandleHints } from "../components/ArtistHandleHints";
 import { Chip } from "../components/Chip";
 import { CopyJsonButton } from "../components/CopyJsonButton";
 import { CoverFocalEditor, type StagedFocal } from "../components/CoverFocalEditor";
@@ -926,6 +927,9 @@ export function EditPage() {
             }
           >
             <TaxonomyPicker kind="source" values={sources} onChange={setSources} />
+            {canWrite && artists.length > 0 && sources.length > 0 && (
+              <ArtistHandleHints artists={artists} sources={sources} />
+            )}
           </FieldGroup>
         </aside>
           </>

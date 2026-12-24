@@ -958,6 +958,14 @@ a.chip:hover,
   top: var(--topbar-clear);
   align-self: stretch;
 }
+.artist-handle-hints {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.artist-handle-hints a { color: var(--accent); text-decoration: underline; }
+.artist-card[aria-current="location"] { outline: 2px solid var(--accent); }
 .edit-field-group { display: flex; flex-direction: column; gap: 4px; }
 .chip-button {
   background: none;

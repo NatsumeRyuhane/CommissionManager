@@ -3,19 +3,16 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { api } from "../api/client";
 import type { Artist } from "../api/types";
+import { parseHandles, type ArtistHandle } from "./artistHandles";
 import { Chip } from "./Chip";
-
-interface ArtistHandle {
-  platform: string;
-  handle: string;
-}
 
 const PLATFORMS = [
   "twitter",
   "furaffinity",
   "pixiv",
-  "mihuashi",
+  "米画师",
   "bluesky",
+  "QQ",
   "website",
   "other",
 ];
@@ -29,7 +26,7 @@ const PLATFORMS = [
  *
  * @returns The React element for the artists management UI.
  */
-export function ArtistsPanel() {
+export function ArtistsPanel({ target }: { target: string | null }) {
   const [artists, setArtists] = useState<Artist[]>([]);
   const [query, setQuery] = useState("");
   const [resolveQuery, setResolveQuery] = useState<string | null>(null);
@@ -56,6 +53,12 @@ export function ArtistsPanel() {
   useEffect(() => {
     void reload();
   }, []);
+
+  useEffect(() => {
+    if (!loading && target) {
+      document.getElementById(target)?.scrollIntoView({ block: "center" });
+    }
+  }, [loading, target]);
 
   const rows = useMemo(
     () => artists.map((artist) => ({ artist, handles: parseHandles(artist.info_xml) })),
@@ -224,7 +227,12 @@ export function ArtistsPanel() {
       ) : (
         <section className="artist-card-grid">
           {rows.map(({ artist, handles }) => (
-            <article className="artist-card" key={artist.id}>
+            <article
+              className="artist-card"
+              key={artist.id}
+              id={`artist-${artist.id}`}
+              aria-current={target === `artist-${artist.id}` ? "location" : undefined}
+            >
               <div className="artist-card-head">
                 <div className="artist-avatar">{artist.name.slice(0, 1).toUpperCase()}</div>
                 <div>
@@ -417,7 +425,25 @@ function ArtistResolveDialog({
 }) {
   const [mode, setMode] = useState<"new" | "existing">(initialArtistId ? "existing" : "new");
   const [name, setName] = useState(handleToName(query));
-  const [platform, setPlatform] = useState(guessPlatform(query));
+  const [selectedPlatform, setPlatform] = useState<string | null>(null);
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  const guess = guessPlatform(query);
+  const platform = selectedPlatform ??
+    platforms.find((name) => name.toLowerCase() === guess.toLowerCase()) ?? platforms[0] ?? "";
+
+  // Prefer the exact registered spelling. Never offer an alias as a second platform.
+  useEffect(() => {
+    api.sources().then((sources) => {
+      const registered = new Set(sources.flatMap((s) =>
+        [s.name, ...s.aliases.map((a) => a.alias)].map((name) => name.toLowerCase())
+      ));
+      setPlatforms([
+        ...sources.map((s) => s.name),
+        ...PLATFORMS.filter((name) => !registered.has(name.toLowerCase())),
+      ]);
+    }).catch(() => setPlatforms(PLATFORMS));
+  }, []);
+
   const [handle, setHandle] = useState(query);
   const [artistId, setArtistId] = useState(initialArtistId ?? artists[0]?.id ?? 0);
 
@@ -503,8 +529,8 @@ function ArtistResolveDialog({
         <div className="settings-form-grid two">
           <label>
             <span className="label">Platform</span>
-            <select className="field" value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              {PLATFORMS.map((item) => (
+            <select className="field" disabled={!platforms.length} value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              {platforms.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
@@ -521,7 +547,7 @@ function ArtistResolveDialog({
           <button className="btn ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={busy} onClick={() => void save()}>
+          <button className="btn primary" disabled={busy || !platform} onClick={() => void save()}>
             {busy ? "Saving…" : mode === "new" ? "Create artist" : "Add handle"}
           </button>
         </div>
@@ -532,22 +558,6 @@ function ArtistResolveDialog({
 
 function PlatformBadge({ platform }: { platform: string }) {
   return <span className="platform-badge">{platform.slice(0, 2).toUpperCase()}</span>;
-}
-
-function parseHandles(infoXml: string | null): ArtistHandle[] {
-  if (!infoXml?.trim()) return [];
-  try {
-    const doc = new DOMParser().parseFromString(infoXml, "application/xml");
-    if (doc.getElementsByTagName("parsererror").length) return [];
-    return Array.from(doc.getElementsByTagName("handle"))
-      .map((node) => ({
-        platform: node.getAttribute("platform") || "other",
-        handle: node.textContent?.trim() ?? "",
-      }))
-      .filter((item) => item.handle);
-  } catch {
-    return [];
-  }
 }
 
 function handlesToXml(handles: ArtistHandle[], existingXml?: string | null): string | null {
@@ -587,7 +597,7 @@ function guessPlatform(value: string): string {
   const lower = value.toLowerCase();
   if (lower.includes("furaffinity")) return "furaffinity";
   if (lower.includes("pixiv")) return "pixiv";
-  if (lower.includes("mihuashi")) return "mihuashi";
+  if (lower.includes("mihuashi") || lower.includes("米画师")) return "米画师";
   if (lower.includes("bsky") || lower.includes("bluesky")) return "bluesky";
   if (lower.startsWith("http")) return "website";
   return "twitter";
