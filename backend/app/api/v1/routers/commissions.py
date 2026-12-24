@@ -4,17 +4,26 @@ from datetime import date
 from hashlib import blake2s
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app import images
 from app.api.v1 import crud
 from app.auth.deps import Principal, get_principal, require_edit
 from app.db import get_db
-from app.models import Commission, CommissionFile, CommissionNode, StorageObject, Visibility
+from app.models import (
+    Commission,
+    CommissionFile,
+    CommissionLike,
+    CommissionNode,
+    StorageObject,
+    Visibility,
+)
 from app.schemas import (
     CommissionCreate,
     CommissionDetail,
+    CommissionLikeUpdate,
     CommissionListItem,
     CommissionUpdate,
     CommissionVisibilityOut,
@@ -28,7 +37,7 @@ router = APIRouter(prefix="/commissions", tags=["commissions"])
 
 
 def _load_all(db: Session) -> list[Commission]:
-    # Python's stable sort keeps this order when titles or dates tie across pages.
+    # Python's stable sort keeps this order when titles, dates or like counts tie.
     stmt = select(Commission).order_by(Commission.id).options(
         selectinload(Commission.meta),
         selectinload(Commission.labels),
@@ -70,9 +79,7 @@ def _assert_commission_visible(
 ) -> None:
     if _can_view_private(principal):
         return
-    if crud.effective_commission_visibility(
-        commission, visibility_context
-    ) != Visibility.public or not crud.has_public_file(commission, visibility_context):
+    if not crud.publicly_visible(commission, visibility_context):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Commission not found")
 
 
@@ -147,16 +154,11 @@ def list_commissions(
 
     filtered = [c for c in items if keep(c)]
     if not _can_view_private(principal):
-        # a public commission with nothing public to show (no files, or only
-        # private ones) is hidden from visitors entirely
-        filtered = [
-            c
-            for c in filtered
-            if crud.effective_commission_visibility(c, visibility_context) == Visibility.public
-            and crud.has_public_file(c, visibility_context)
-        ]
+        filtered = [c for c in filtered if crud.publicly_visible(c, visibility_context)]
 
     def sort_key(c: Commission):
+        if sort == "popular":
+            return c.like_count
         if sort == "random":
             # A rank per ID keeps the same relative order across pages, filters
             # and workers, regardless of the order PostgreSQL returned the rows.
@@ -200,6 +202,33 @@ def get_commission(
     return crud.serialize_detail(
         commission, visibility_context, include_private=_can_view_private(principal)
     )
+
+
+@router.put("/{commission_id}/like")
+def set_like(
+    commission_id: int,
+    body: CommissionLikeUpdate,
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    """Set a single anonymous like. Replaying the same request is safe."""
+    commission = _get_one(db, commission_id)
+    _assert_commission_visible(commission, crud.load_visibility_context(db), principal=None)
+    if body.liked:
+        db.execute(
+            insert(CommissionLike)
+            .values(commission_id=commission_id, token=body.token)
+            .on_conflict_do_nothing()
+        )
+    else:
+        db.execute(
+            delete(CommissionLike).where(
+                CommissionLike.commission_id == commission_id,
+                CommissionLike.token == body.token,
+            )
+        )
+    db.commit()
+    db.refresh(commission, ["like_count"])
+    return {"like_count": commission.like_count}
 
 
 @router.patch("/{commission_id}", response_model=CommissionDetail)

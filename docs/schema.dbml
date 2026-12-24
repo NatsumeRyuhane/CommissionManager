@@ -206,6 +206,17 @@ Table commissions {
   Note: 'Physical commission record. Descriptive fields live in commission_metadata. Storage location is managed via storage_objects.'
 }
 
+Table commission_likes {
+  commission_id integer [not null, ref: > commissions.id]
+  token         uuid    [not null]
+
+  indexes {
+    (commission_id, token) [pk]
+  }
+
+  Note: 'Each like has its own random token. Deleting a commission removes its likes.'
+}
+
 Table commission_metadata {
   id              integer        [pk, increment]
   commission_id   integer        [not null, ref: - commissions.id, Note: 'One-to-one with commissions']

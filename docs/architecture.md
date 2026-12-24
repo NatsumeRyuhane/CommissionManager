@@ -36,7 +36,10 @@ Known drift from `requirements.xml`:
 
 ## Auth model
 
-- **Anonymous** — public read of commissions/images.
+- **Anonymous** — visitors can view public commissions and images and like visible commissions.
+  `PUT /api/v1/commissions/{id}/like` takes a random UUID per work and a boolean `liked`.
+  Reuse the same `token` to retry or undo a like. Only the aggregate `like_count` is public.
+  `sort=popular` orders by count before pagination, breaking ties by commission ID.
 - **Admin** — username/password login (`/auth/login`) issues a JWT stored in an httpOnly cookie;
   full read+write.
 - **API key** — `Authorization: Bearer cmgr_…` (or `X-API-Key`). Scopes: `read`, `write`.

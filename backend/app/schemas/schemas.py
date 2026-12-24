@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -326,8 +327,15 @@ class CoverOut(BaseModel):
 
 
 # ---------------------------------------------------------------- commission output
+class CommissionLikeUpdate(BaseModel):
+    token: UUID
+    liked: bool
+
+
 class CommissionListItem(BaseModel):
     id: int
+    like_count: int
+    can_like: bool
     title: str | None = None
     rating: Rating | None = None
     status: CommissionStatus | None = None

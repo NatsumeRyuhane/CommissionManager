@@ -596,10 +596,9 @@ def is_public_image(file, context: VisibilityContext) -> bool:
     )
 
 
-def has_public_file(commission: Commission, context: VisibilityContext) -> bool:
-    """Whether any file is effectively public. Visitors never see commissions
-    without one: nothing would render, so they are hidden outright."""
-    return any(
+def publicly_visible(commission: Commission, context: VisibilityContext) -> bool:
+    """Visitors can only see and like public commissions with something public to show."""
+    return effective_commission_visibility(commission, context) == Visibility.public and any(
         effective_file_visibility(file, context) == Visibility.public
         for node in commission.nodes
         for file in node.files
@@ -744,6 +743,8 @@ def serialize_list_item(
     )
     return CommissionListItem(
         id=commission.id,
+        like_count=commission.like_count,
+        can_like=publicly_visible(commission, visibility_context),
         title=(
             meta.title
             if meta and (include_private or _effective_field_public(commission, "title", visibility_context))

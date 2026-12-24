@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import enum
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
@@ -17,8 +18,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db import Base
 
@@ -288,10 +290,26 @@ class WebhookEndpoint(Base):
 
 
 # ---------------------------------------------------------------- commission
+class CommissionLike(Base):
+    __tablename__ = "commission_likes"
+
+    commission_id: Mapped[int] = mapped_column(
+        ForeignKey("commissions.id", ondelete="CASCADE"), primary_key=True
+    )
+    token: Mapped[UUID] = mapped_column(primary_key=True)
+
+
 class Commission(Base):
     __tablename__ = "commissions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    like_count: Mapped[int] = column_property(
+        select(func.count())
+        .select_from(CommissionLike)
+        .where(CommissionLike.commission_id == id)
+        .correlate_except(CommissionLike)
+        .scalar_subquery()
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

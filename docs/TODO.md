@@ -34,6 +34,8 @@
   - [x] `commissions/{id}/copy-json` (the documented agent payload, no credentials)
   - [x] list endpoint with search / filter / sort
   - [x] Seeded random ordering across commission pages and filtered subsets
+  - [x] Anonymous likes for publicly visible commissions, reversible by token, with
+    counts on list and detail responses and popularity sorting before pagination
   - [x] list pagination (`limit`/`offset`) + `X-Total-Count` header
   - [x] `labels`, `characters`, `artists` read
   - [x] Case-insensitive taxonomy uniqueness and literal typeahead matching
