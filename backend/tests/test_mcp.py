@@ -4,7 +4,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from app.mcp.server import PATH
+from app.mcp.oauth import PATH
 
 
 def key(client, scope):
@@ -236,3 +236,77 @@ def test_attachment_contract_and_download(admin_client, writer, monkeypatch, cap
     assert "unavailable" in upload(url, fails=True)
     monkeypatch.setattr(settings, "mcp_file_hosts", "")
     assert "configured" in upload(url, fails=True)
+
+
+def test_optional_owner_oauth(admin_client, monkeypatch):
+    import time
+
+    import jwt
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from pydantic import SecretStr
+
+    from app.core.config import settings
+    from app.mcp.oauth import METADATA, SCOPE, OAuth
+
+    origin = "https://gallery.example"
+    issuer = "https://issuer.example"
+    owner = "owner-123"
+    dedicated = key(admin_client, "write")
+    config = settings.model_copy(
+        update={
+            "mcp_public_origin": origin,
+            "mcp_oauth_issuer": issuer,
+            "mcp_oauth_jwks_url": issuer + "/keys",
+            "mcp_oauth_subject": owner,
+            "mcp_oauth_api_key": SecretStr(dedicated["full_key"]),
+        }
+    )
+    with pytest.raises(ValueError):
+        OAuth.configured(config.model_copy(update={"mcp_oauth_subject": ""}))
+    with pytest.raises(ValueError):
+        OAuth.configured(config.model_copy(update={"mcp_oauth_jwks_url": "http://issuer.example"}))
+
+    assert admin_client.get(METADATA).status_code == 404
+    oauth = OAuth.configured(config)
+    monkeypatch.setattr(admin_client.app.state, "mcp_oauth", oauth)
+    response = admin_client.post(PATH, headers={"Host": "untrusted.example"})
+    assert response.status_code == 401
+    assert (
+        response.headers["www-authenticate"]
+        == f'Bearer resource_metadata="{origin}{METADATA}", scope="{SCOPE}"'
+    )
+    metadata = admin_client.get(METADATA).json()
+    assert metadata["resource"] == origin + PATH
+    assert metadata["authorization_servers"] == [issuer]
+    assert metadata["scopes_supported"] == [SCOPE]
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(private.public_key(), as_dict=True)
+    monkeypatch.setattr(oauth.jwks, "fetch_data", lambda: {"keys": [{**jwk, "kid": "one"}]})
+    now = int(time.time())
+
+    def sign(**overrides):
+        claims = {
+            "iss": issuer,
+            "aud": origin + PATH,
+            "sub": owner,
+            "scope": SCOPE,
+            "exp": now + 300,
+            "iat": now,
+            **overrides,
+        }
+        return jwt.encode(claims, private, algorithm="RS256", headers={"kid": "one"})
+
+    for invalid in [
+        sign(iss="https://other.example"),
+        sign(sub="visitor"),
+        sign(aud=origin),
+        sign(scope="openid"),
+        sign(exp=now - 1),
+        "not.a.token",
+    ]:
+        assert rpc(admin_client, invalid, "tools/list").status_code == 401
+    token = sign()
+    result = call(admin_client, token, "create_commission", title="OAuth work")
+    assert result["effective_visibility"] == "private"
+    assert admin_client.post(f"/api/v1/api-keys/{dedicated['id']}/revoke").is_success
+    assert rpc(admin_client, token, "tools/list").status_code == 401

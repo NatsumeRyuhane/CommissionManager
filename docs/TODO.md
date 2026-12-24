@@ -325,6 +325,8 @@
   metadata and cover edits, small base64 uploads and focal points
 - [x] Optional MCP `upload_file` for OpenAI attachment references with an exact
   host allowlist and bounded downloads
+- [x] Optional single-owner MCP OAuth resource server with external issuer, discovery,
+  and revocable gallery key mapping
 - [ ] Advanced search syntax (`tag:x character:"y" -tag:z …`) — proposal in issue #29
 - [ ] Tag i18n: locale-bound translations alongside aliases, surfaced in autocomplete — issue #30
 - [ ] CLIP image2txt accessibility

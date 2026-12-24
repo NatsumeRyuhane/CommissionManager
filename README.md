@@ -60,6 +60,36 @@ that send an Origin must match an entry in `CMGR_CORS_ORIGINS` exactly.
 Writes take effect immediately. Require confirmation in the client. A write key also
 grants broad REST access, so revoke it in **Settings → API keys** when finished.
 
+### OAuth for ChatGPT web
+
+[Custom MCP connections in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+depend on plan and workspace permissions and are currently web-only. The native mobile
+app still needs a separate route such as Codex Remote.
+
+The gallery can act as an [OAuth resource server](https://developers.openai.com/plugins/build/auth).
+You need an external authorization server with discovery, authorization code + PKCE,
+and a registered client or supported dynamic registration. Only use a trusted issuer
+that limits the gallery scope to your owner account. The gallery never handles your
+provider password or issues OAuth tokens.
+
+1. Register the exact resource audience `https://your-gallery.example/api/v1/mcp`
+   and the `gallery.manage` scope at the provider. Configure RS256 JWT access tokens
+   with `iss`, `sub`, `aud`, `iat`, `exp` and a space-separated `scope` claim.
+2. In `deploy/.env`, set the five OAuth variables from [the example](deploy/.env.example).
+   `MCP_PUBLIC_ORIGIN` is the HTTPS gallery origin without a path. Use the provider's
+   exact issuer, HTTPS JWKS URL, and your stable `sub`. Set `MCP_OAUTH_API_KEY` to a
+   dedicated gallery key. A read key limits access to public data. A write key enables
+   private access and edits. For direct backend configuration, prefix each name with
+   `CMGR_`. Leave all five empty to disable OAuth.
+3. Configure attachment hosts below if needed. Rebuild the API and web containers.
+   A request without credentials to `/api/v1/mcp` should return 401 and point to
+   `/.well-known/oauth-protected-resource/api/v1/mcp`. Ensure your proxy serves this
+   JSON endpoint and forwards the Authorization header to the API.
+4. Add the MCP URL using OAuth in ChatGPT web, sign in as the owner, scan tools
+   and test `search` before enabling writes. Revoke the dedicated key to cut off the
+   connection immediately, even for unexpired access tokens. API-key clients continue
+   to work independently.
+
 ### File attachments
 
 For clients supporting [OpenAI file references](https://developers.openai.com/plugins/reference),

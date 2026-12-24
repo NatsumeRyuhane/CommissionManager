@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -56,6 +56,13 @@ class Settings(BaseSettings):
 
     # Exact trusted HTTPS attachment hosts, comma separated. Empty disables downloads.
     mcp_file_hosts: str = ""
+
+    # Set all five values to trust a single owner's OAuth access tokens.
+    mcp_public_origin: str = ""
+    mcp_oauth_issuer: str = ""
+    mcp_oauth_jwks_url: str = ""
+    mcp_oauth_subject: str = ""
+    mcp_oauth_api_key: SecretStr = SecretStr("")
 
     # CORS allowed origins (JSON array in env, e.g. ["http://localhost:5173"])
     cors_origins: list[str]

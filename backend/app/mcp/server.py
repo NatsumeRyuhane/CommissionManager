@@ -8,6 +8,7 @@ from mcp import types
 from mcp.server import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
@@ -15,8 +16,8 @@ from starlette.types import Receive, Scope, Send
 from app.auth.security import API_KEY_PREFIX
 from app.core.config import settings
 from app.mcp import attachments, tools
+from app.mcp.oauth import SCOPE, OAuth
 
-PATH = "/api/v1/mcp"
 server = Server("commission-manager")
 OPERATIONS = {
     "search": tools.Search,
@@ -87,6 +88,7 @@ async def call_tool(name: str, arguments: dict) -> dict | types.CallToolResult:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.mcp_oauth = OAuth.configured(settings)
     manager = StreamableHTTPSessionManager(server, stateless=True, json_response=True)
     async with manager.run():
         app.state.mcp = manager
@@ -102,12 +104,25 @@ class Endpoint:
             return
 
         # Never forward cookies, arbitrary client headers or a user-supplied base URL.
-        scheme, _, key = request.headers.get("authorization", "").partition(" ")
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        oauth = request.app.state.mcp_oauth
+        challenge = "Bearer"
+        if oauth:
+            challenge += f' resource_metadata="{oauth.metadata_url}", scope="{SCOPE}"'
+        key = None
+        if scheme.lower() == "bearer" and token.isascii() and token.isprintable():
+            if token.startswith(API_KEY_PREFIX):
+                key = token
+            elif oauth and token.count(".") == 2:
+                credential = await run_in_threadpool(oauth.authorize, token)
+                if credential:
+                    key = credential.get_secret_value()
+
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=request.app, raise_app_exceptions=False),
             base_url="http://gallery/api/v1/",
         ) as api:
-            if scheme.lower() == "bearer" and key.startswith(API_KEY_PREFIX) and key.isascii():
+            if key:
                 api.headers["X-API-Key"] = key
                 me = await api.get("auth/me")
                 if me.is_success and me.json().get("kind") == "api_key":
@@ -116,7 +131,7 @@ class Endpoint:
                     await request.app.state.mcp.handle_request(scope, receive, send)
                     return
             await JSONResponse(
-                {"detail": "A valid gallery API key is required."},
+                {"detail": "A valid bearer token is required."},
                 401,
-                headers={"WWW-Authenticate": "Bearer"},
+                headers={"WWW-Authenticate": challenge},
             )(scope, receive, send)
