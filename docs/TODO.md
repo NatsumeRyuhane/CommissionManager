@@ -222,7 +222,7 @@
 - [x] Public gallery gating + SFW mode
   - Visitors only see commissions with ≥1 effectively-public file (no files, or only
     private/detached ones → hidden from list and 404 on detail/images); admins see all,
-    with a crossed-out eye and a Private badge over a light wash on effectively-private tiles
+    with a dark translucent overlay and an eye-off Private badge on effectively-private tiles
   - Coverless tiles render a square no-image placeholder
   - **Breaking:** `commission_metadata.completed_at` dropped (with its visibility field
     plumbing) — the topmost stage is the most recent update, so the "date" sort,

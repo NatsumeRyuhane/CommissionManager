@@ -545,12 +545,13 @@ a.chip:hover,
 .fa-tile.rating-adult:hover {
   border: 2px solid var(--rating-adult);
 }
-/* Keep a light wash as a secondary cue behind the private badge. */
+/* Dim private covers while keeping the badge and caption at full contrast. */
+.fa-tile.is-private .imgph { color: var(--ink); }
 .fa-tile.is-private .imgph::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(250, 249, 246, 0.14);
+  background: rgba(0, 0, 0, 0.36);
 }
 .fa-tile .imgph img {
   transition: opacity 260ms ease-out, transform 300ms ease;
