@@ -307,6 +307,7 @@
     suggestions and filtering (including unset values) in the API.
   - Source autocompletes previously used channels in the editor and autosaves
     alongside price and confirmation date. Public sources appear on the detail page.
+  - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.
   - Gallery search/filter selections (query, category/tag/character/artist

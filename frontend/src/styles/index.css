@@ -2896,6 +2896,8 @@ a.chip:focus-visible,
     bottom: -3px;
     right: calc(1px - var(--card-overhang));
     width: 28px;
+    /* The fade ends 3px above the card's inner edge (12px radius, 1px border). */
+    border-bottom-right-radius: 8px;
     pointer-events: none;
     background: linear-gradient(to right, rgba(250, 249, 246, 0), rgba(250, 249, 246, 0.95));
   }
