@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # where bucket CORS is intentionally not configured.
     storage_direct_upload_allowed: bool = True
 
+    # Exact trusted HTTPS attachment hosts, comma separated. Empty disables downloads.
+    mcp_file_hosts: str = ""
+
     # CORS allowed origins (JSON array in env, e.g. ["http://localhost:5173"])
     cors_origins: list[str]
 

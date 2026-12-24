@@ -60,6 +60,20 @@ that send an Origin must match an entry in `CMGR_CORS_ORIGINS` exactly.
 Writes take effect immediately. Require confirmation in the client. A write key also
 grants broad REST access, so revoke it in **Settings → API keys** when finished.
 
+### File attachments
+
+For clients supporting [OpenAI file references](https://developers.openai.com/plugins/reference),
+set `MCP_FILE_HOSTS` in `deploy/.env` (or `CMGR_MCP_FILE_HOSTS` in the backend environment)
+to a comma-separated list of exact trusted download hostnames. Restart the API and
+refresh the client's tools. Leave it empty to disable `upload_file`. Only allow hosts
+dedicated to serving trusted attachments. A write client can request any path on them.
+Never log request bodies or paste temporary download URLs into chat.
+
+Use `upload_file` with the original attachment, commission ID and stage ID. Supply
+`file_name` if the host omits the original name. Downloads use HTTPS on port 443
+with no redirects, a 45-second timeout and a 32 MiB limit. Files pass through the
+backend and inherit the same visibility rules as `upload_bytes`.
+
 ## Agent uploads
 
 Create a dedicated write key in **Settings → API keys** on the running site.

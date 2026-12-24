@@ -14,7 +14,7 @@ from starlette.types import Receive, Scope, Send
 
 from app.auth.security import API_KEY_PREFIX
 from app.core.config import settings
-from app.mcp import tools
+from app.mcp import attachments, tools
 
 PATH = "/api/v1/mcp"
 server = Server("commission-manager")
@@ -26,6 +26,7 @@ OPERATIONS = {
     "update_commission": tools.UpdateCommission,
     "set_focal_point": tools.SetFocalPoint,
     "upload_bytes": tools.UploadBytes,
+    "upload_file": attachments.UploadFile,
 }
 
 
@@ -37,14 +38,16 @@ async def list_tools() -> list[types.Tool]:
             description=op.__doc__,
             inputSchema=op.model_json_schema(),
             outputSchema=op.output.model_json_schema(mode="serialization") if op.output else None,
+            _meta={"openai/fileParams": ["file"]} if op is attachments.UploadFile else None,
             annotations=types.ToolAnnotations(
                 readOnlyHint=op.read_only,
                 destructiveHint=op.replaces,
                 idempotentHint=op.read_only or op.replaces,
-                openWorldHint=False,
+                openWorldHint=op is attachments.UploadFile,
             ),
         )
         for name, op in OPERATIONS.items()
+        if op is not attachments.UploadFile or attachments.trusted_hosts()
     ]
 
 

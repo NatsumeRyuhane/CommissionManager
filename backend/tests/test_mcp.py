@@ -166,3 +166,73 @@ def test_sdk_client(admin_client, writer):
                     assert result.structuredContent["total"] == 0
 
     admin_client.portal.call(exercise)
+
+
+def test_attachment_contract_and_download(admin_client, writer, monkeypatch, caplog):
+    import httpx
+
+    from app.core.config import settings
+    from app.mcp import attachments
+
+    def discover():
+        return {
+            t["name"]: t for t in rpc(admin_client, writer, "tools/list").json()["result"]["tools"]
+        }
+
+    monkeypatch.setattr(settings, "mcp_file_hosts", "")
+    assert "upload_file" not in discover()
+    monkeypatch.setattr(settings, "mcp_file_hosts", "attachments.example.com")
+    tool = discover()["upload_file"]
+    assert tool["_meta"]["openai/fileParams"] == ["file"]
+    schema = tool["inputSchema"]["$defs"]["FileReference"]
+    assert set(schema["required"]) == {"download_url", "file_id"}
+    assert set(schema["properties"]) == {"download_url", "file_id", "mime_type", "file_name"}
+    work = call(admin_client, writer, "create_commission", node_names=["Final"])
+    node = next(n for n in work["nodes"] if n["name"] == "Final")
+    seen = []
+
+    async def fetch(self, request):
+        seen.append(request)
+        return httpx.Response(200, stream=httpx.ByteStream(b"original"))
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", fetch)
+
+    def upload(url, *, fails=False, token=writer):
+        return call(
+            admin_client,
+            token,
+            "upload_file",
+            fails=fails,
+            commission_id=work["id"],
+            node_id=node["id"],
+            file={"file_id": "file_1", "download_url": url, "file_name": "drawing.psd"},
+        )
+
+    url = "https://attachments.example.com/f?signature=temporary-secret"
+    upload(url, token=key(admin_client, "read")["full_key"], fails=True)
+    for invalid in (
+        "http://attachments.example.com/f",
+        "https://127.0.0.1/f",
+        "https://attachments.example.com.evil.test/f",
+        "https://user@attachments.example.com/f",
+        "https://attachments.example.com:8000/f",
+    ):
+        upload(invalid, fails=True)
+    assert not seen
+    with caplog.at_level("INFO"):
+        result = upload(url)
+    assert "temporary-secret" not in caplog.text
+    assert len(seen) == 1 and str(seen[0].url) == url
+    assert not {"authorization", "cookie", "x-api-key"}.intersection(seen[0].headers)
+    assert admin_client.get(result["url"]).content == b"original"
+
+    monkeypatch.setattr(attachments, "MAX_BYTES", 3)
+    assert "exceeds" in upload(url, fails=True)
+
+    async def redirect(self, request):
+        return httpx.Response(302, headers={"Location": "https://other.example/f"})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", redirect)
+    assert "unavailable" in upload(url, fails=True)
+    monkeypatch.setattr(settings, "mcp_file_hosts", "")
+    assert "configured" in upload(url, fails=True)
