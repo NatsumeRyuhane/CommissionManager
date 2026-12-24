@@ -69,6 +69,8 @@
   original/large/medium/small image downloads
 - [x] Edit page: Firefox-compatible drag-and-drop uploads + persisted file reorder within a stage
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
+- [x] Gallery and detail hearts with browser-local undo, plus a remembered Popular
+  sort that starts with the most liked works
 - [x] Focal-point reticle editor on uploaded images (Phase 2)
 - [x] Mobile layouts (Phase 2)
 - [x] Interaction polish: covers fade in once painted, gallery tiles rise in as they

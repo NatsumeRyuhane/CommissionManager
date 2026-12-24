@@ -87,7 +87,7 @@ function readStoredFilters(): Partial<StoredFilters> {
       ratings: onlyStrings(p.ratings),
       statuses: onlyStrings(p.statuses),
       // Older builds persisted "date" even when nobody touched the sort control.
-      sortBy: p.sortBy === "date" || p.sortBy === "title" || p.sortBy === "random"
+      sortBy: p.sortBy === "date" || p.sortBy === "title" || p.sortBy === "random" || p.sortBy === "popular"
         ? p.sortBy
         : p.sort === "title" ? "title" : "random",
       order: p.order === "asc" || p.order === "desc" ? p.order : undefined,
@@ -390,10 +390,12 @@ export function GalleryPage() {
           ))}
         </div>
         <div className="gallery-segments gallery-sort" role="group" aria-label="Sort commissions">
-          {(["random", "date", "title"] as const).map((mode) => {
+          {(["random", "popular", "date", "title"] as const).map((mode) => {
             const active = sort === mode;
             const label = mode === "random"
               ? active ? "Shuffle again" : "Random order"
+              : mode === "popular"
+              ? nextOrder(mode) === "desc" ? "Popular first" : "Fewest likes first"
               : `Sort by ${mode} ${nextOrder(mode) === "asc" ? "ascending" : "descending"}`;
             return (
               <button
@@ -565,6 +567,9 @@ export function GalleryPage() {
       {items.length > 0 && (
         <FaGallery
           items={items}
+          onLikeChange={(id, count) => setItems((current) =>
+            current.map((item) => item.id === id ? { ...item, like_count: count } : item)
+          )}
           columns={4}
           // while a "load more" is in flight, tail the grid with placeholders for
           // the page being fetched (clamped to however many actually remain)
