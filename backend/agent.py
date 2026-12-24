@@ -91,6 +91,7 @@ def parse_args(argv):
     duplicates.add_argument("paths", type=Path, nargs="+")
     search = commands.add_parser("search")
     search.add_argument("--q")
+    search.add_argument("--sources", action="append")
     search.add_argument("--limit", type=int, default=60)
     search.add_argument("--offset", type=int, default=0)
     for field in TAXONOMY:
@@ -107,6 +108,7 @@ def parse_args(argv):
             continue
         command.add_argument("--title")
         command.add_argument("--description")
+        command.add_argument("--source")
         command.add_argument("--rating", choices=["general", "mature", "adult"])
         command.add_argument("--status", choices=["ongoing", "completed"])
         for field in ("category", "tag", "artist", "character"):

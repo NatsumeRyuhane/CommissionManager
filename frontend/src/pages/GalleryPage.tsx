@@ -19,6 +19,7 @@ import { Chip } from "../components/Chip";
 import { FaGallery } from "../components/FaGallery";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
+import { useSources } from "../hooks/useSources";
 
 const PAGE_SIZE = 24;
 type Sort = NonNullable<ListParams["sort"]>;
@@ -59,6 +60,7 @@ interface StoredFilters {
   tags: string[];
   chars: string[];
   artists: string[];
+  sources: string[];
   ratings: string[];
   statuses: string[];
   sortBy: Sort;
@@ -84,6 +86,7 @@ function readStoredFilters(): Partial<StoredFilters> {
       tags: onlyStrings(p.tags),
       chars: onlyStrings(p.chars),
       artists: onlyStrings(p.artists),
+      sources: onlyStrings(p.sources),
       ratings: onlyStrings(p.ratings),
       statuses: onlyStrings(p.statuses),
       // Older builds persisted "date" even when nobody touched the sort control.
@@ -106,7 +109,7 @@ function FilterChips({
   onToggle,
 }: {
   label: string;
-  kind: "cat" | "tag" | "char" | "artist";
+  kind: "cat" | "tag" | "char" | "artist" | "source";
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
@@ -169,6 +172,15 @@ export function GalleryPage() {
   const [tags, setTags] = useState<string[]>(() => onlyStrings(stored.tags));
   const [chars, setChars] = useState<string[]>(() => onlyStrings(stored.chars));
   const [artists, setArtists] = useState<string[]>(() => onlyStrings(stored.artists));
+  const allSources = useSources();
+  const [sourcePicks, setSourcePicks] = useState<string[]>(() => onlyStrings(stored.sources));
+  // Never apply a saved private filter after sign-out or after its last use is removed.
+  const sources = useMemo(
+    () => sourcePicks.length
+      ? sourcePicks.filter((s) => s === NONE_SENTINEL || allSources?.includes(s))
+      : sourcePicks,
+    [sourcePicks, allSources],
+  );
   const [ratings, setRatings] = useState<string[]>(() => {
     // a stored pick above the current gate is dropped — the gate is the ceiling
     const allowed = RATING_ORDER.slice(0, RATING_ORDER.indexOf(readMaxRating()) + 1);
@@ -247,6 +259,7 @@ export function GalleryPage() {
         tags,
         chars,
         artists,
+        sources: allSources ? sources : sourcePicks,
         ratings,
         statuses,
         sortBy: sort,
@@ -256,7 +269,7 @@ export function GalleryPage() {
     } catch {
       /* storage unavailable */
     }
-  }, [q, cats, tags, chars, artists, ratings, statuses, sort, order]);
+  }, [q, cats, tags, chars, artists, sources, allSources, sourcePicks, ratings, statuses, sort, order]);
 
   const query = useMemo<ListParams>(() => {
     const allRatings = allowedRatings.length === RATING_ORDER.length;
@@ -266,13 +279,15 @@ export function GalleryPage() {
       tags,
       characters: chars,
       artists,
+      sources,
       status: statuses,
       rating: ratings.length ? ratings : allRatings ? [] : allowedRatings,
       sort,
       ...(sort === "random" ? { seed } : { order }),
       limit: PAGE_SIZE,
     };
-  }, [q, cats, tags, chars, artists, ratings, statuses, allowedRatings, sort, seed, order]);
+  // A change of viewer also invalidates the current page and its offset.
+  }, [q, cats, tags, chars, artists, sources, ratings, statuses, allowedRatings, sort, seed, order, canWrite]);
 
   // An offset belongs to exactly one query. Reset synchronously when the
   // filters or shuffle change, even if a previous page is still in flight.
@@ -335,6 +350,7 @@ export function GalleryPage() {
     tags.length +
     chars.length +
     artists.length +
+    sources.length +
     ratings.length +
     statuses.length +
     (q ? 1 : 0);
@@ -345,6 +361,7 @@ export function GalleryPage() {
     setTags([]);
     setChars([]);
     setArtists([]);
+    setSourcePicks([]);
     setRatings([]);
     setStatuses([]);
   }
@@ -436,87 +453,98 @@ export function GalleryPage() {
           {filterOpen && <div className="popover-scrim" onClick={() => setFilterOpen(false)} />}
           {filterOpen && (
             <div className="popover">
-              <div className="row gap-8" style={{ marginBottom: 12 }}>
-                <input
-                  className="field"
-                  placeholder="Search title, description…"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  autoFocus
-                />
-              </div>
-              <FilterChips
-                label="Categories"
-                kind="cat"
-                options={allCats}
-                selected={cats}
-                onToggle={(value) => toggle(cats, setCats, value)}
-              />
-              <FilterChips
-                label="Tags"
-                kind="tag"
-                options={allTags}
-                selected={tags}
-                onToggle={(value) => toggle(tags, setTags, value)}
-              />
-              <FilterChips
-                label="Characters"
-                kind="char"
-                options={allChars}
-                selected={chars}
-                onToggle={(value) => toggle(chars, setChars, value)}
-              />
-              <FilterChips
-                label="Artists"
-                kind="artist"
-                options={allArtists}
-                selected={artists}
-                onToggle={(value) => toggle(artists, setArtists, value)}
-              />
-              <div className="label">Rating</div>
-              <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                {RATING_ORDER.map((r) => {
-                  const gated = !allowedRatings.includes(r);
-                  return (
+              <div className="popover-body">
+                <div className="row gap-8" style={{ marginBottom: 12 }}>
+                  <input
+                    className="field"
+                    placeholder="Search title, description…"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <div className="label">Rating</div>
+                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
+                  {RATING_ORDER.map((r) => {
+                    const gated = !allowedRatings.includes(r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        className="chip-button"
+                        disabled={gated}
+                        aria-pressed={ratings.includes(r)}
+                        onClick={() => toggle(ratings, setRatings, r)}
+                        title={gated ? "Raise the content gate to include this rating" : undefined}
+                      >
+                        <Chip kind="rating" ghost={!ratings.includes(r)}>
+                          {ratings.includes(r) ? "✓ " : ""}
+                          {capitalize(r)}
+                        </Chip>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="label">Status</div>
+                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
+                  {STATUS_ORDER.map((s) => (
                     <button
-                      key={r}
+                      key={s}
                       type="button"
                       className="chip-button"
-                      disabled={gated}
-                      aria-pressed={ratings.includes(r)}
-                      onClick={() => toggle(ratings, setRatings, r)}
-                      title={gated ? "Raise the content gate to include this rating" : undefined}
+                      aria-pressed={statuses.includes(s)}
+                      onClick={() => toggle(statuses, setStatuses, s)}
                     >
-                      <Chip kind="rating" ghost={!ratings.includes(r)}>
-                        {ratings.includes(r) ? "✓ " : ""}
-                        {capitalize(r)}
+                      <Chip kind="status" ghost={!statuses.includes(s)}>
+                        {statuses.includes(s) ? "✓ " : ""}
+                        {capitalize(s)}
                       </Chip>
                     </button>
-                  );
-                })}
-              </div>
-              <div className="label">Status</div>
-              <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                {STATUS_ORDER.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="chip-button"
-                    aria-pressed={statuses.includes(s)}
-                    onClick={() => toggle(statuses, setStatuses, s)}
-                  >
-                    <Chip kind="status" ghost={!statuses.includes(s)}>
-                      {statuses.includes(s) ? "✓ " : ""}
-                      {capitalize(s)}
-                    </Chip>
+                  ))}
+                </div>
+                {(canWrite || allSources?.length || sources.length) ? (
+                  <FilterChips
+                    label="Sources"
+                    kind="source"
+                    options={allSources ?? []}
+                    selected={sources}
+                    onToggle={(value) => toggle(sources, setSourcePicks, value)}
+                  />
+                ) : null}
+                <FilterChips
+                  label="Categories"
+                  kind="cat"
+                  options={allCats}
+                  selected={cats}
+                  onToggle={(value) => toggle(cats, setCats, value)}
+                />
+                <FilterChips
+                  label="Characters"
+                  kind="char"
+                  options={allChars}
+                  selected={chars}
+                  onToggle={(value) => toggle(chars, setChars, value)}
+                />
+                <FilterChips
+                  label="Tags"
+                  kind="tag"
+                  options={allTags}
+                  selected={tags}
+                  onToggle={(value) => toggle(tags, setTags, value)}
+                />
+                <FilterChips
+                  label="Artists"
+                  kind="artist"
+                  options={allArtists}
+                  selected={artists}
+                  onToggle={(value) => toggle(artists, setArtists, value)}
+                />
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <button className="btn sm ghost" onClick={resetFilters}>
+                    Reset all
                   </button>
-                ))}
-              </div>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <button className="btn sm ghost" onClick={resetFilters}>
-                  Reset all
-                </button>
-                <span className="mono-sm">{total} results</span>
+                  <span className="mono-sm">{total} results</span>
+                </div>
               </div>
             </div>
           )}

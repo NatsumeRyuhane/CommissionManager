@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
 
-type ChipKind = "cat" | "tag" | "rating" | "char" | "artist" | "status";
+type ChipKind = "cat" | "tag" | "rating" | "char" | "artist" | "source" | "status";
 
 /** Small, color-coded tag pill.
  *

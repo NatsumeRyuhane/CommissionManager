@@ -325,6 +325,7 @@ a.crumb-label:hover { color: var(--ink); }
 .chip.rating { background: var(--rate-bg); color: var(--rate-fg); }
 .chip.char { background: var(--char-bg); color: var(--char-fg); }
 .chip.artist { background: var(--artist-bg); color: var(--artist-fg); }
+.chip.source { background: var(--paper-2); color: var(--ink); }
 .chip.status { background: var(--status-bg); color: var(--status-fg); }
 .chip.ghost { background: transparent; border: 1px dashed var(--rule-2); color: var(--mute); }
 .chip .x {
@@ -742,9 +743,21 @@ a.chip:hover,
   border: 1px solid var(--rule-2);
   border-radius: 10px;
   box-shadow: var(--shadow-2);
-  padding: 16px;
   transform-origin: top right;
   animation: modal-pop 140ms ease-out;
+}
+/* Scroll the contents separately so the arrow stays outside the panel. */
+.popover-body {
+  max-height: calc(100dvh - var(--topbar-clear) - 2px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 16px;
+  border-radius: inherit;
+}
+.popover-body .chip-button { max-width: 100%; }
+.popover-body .chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .popover::before {
   content: "";
@@ -773,12 +786,13 @@ a.chip:hover,
     right: 0;
     bottom: 0;
     width: 100%;
-    max-height: 75vh;
-    overflow-y: auto;
     border-radius: 14px 14px 0 0;
     border-left: 0;
     border-right: 0;
     border-bottom: 0;
+  }
+  .popover-body {
+    max-height: 75vh;
     padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
   }
   .popover::before { display: none; }
@@ -2745,7 +2759,7 @@ a.chip:focus-visible,
 .gallery-segments button:focus-visible { outline-offset: -2px; }
 
 /* thin scrollbars on in-page scrollers so they don't crowd their content */
-.popover,
+.popover-body,
 .taxonomy-picker-dropdown,
 .alias-parent-list,
 .picker-grid,
@@ -2882,6 +2896,8 @@ a.chip:focus-visible,
     bottom: -3px;
     right: calc(1px - var(--card-overhang));
     width: 28px;
+    /* The fade ends 3px above the card's inner edge (12px radius, 1px border). */
+    border-bottom-right-radius: 8px;
     pointer-events: none;
     background: linear-gradient(to right, rgba(250, 249, 246, 0), rgba(250, 249, 246, 0.95));
   }

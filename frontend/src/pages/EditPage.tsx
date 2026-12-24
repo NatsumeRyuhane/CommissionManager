@@ -24,6 +24,7 @@ import { TaxonomyPicker } from "../components/TaxonomyPicker";
 import { Crumb, TopBar } from "../components/TopBar";
 import { FieldVisibilityToggle, VisibilityToggle } from "../components/VisibilityToggle";
 import { useAuth } from "../hooks/useAuth";
+import { useSources } from "../hooks/useSources";
 
 const RATINGS: { value: Rating; label: string }[] = [
   { value: "general", label: "General" },
@@ -47,6 +48,7 @@ const EDITABLE_FIELDS: Record<VisibilityFieldKey, string> = {
   rating: "Rating",
   characters: "Characters",
   artists: "Artists",
+  source: "Source",
   confirmed_at: "Confirmed",
   price: "Price",
 };
@@ -68,6 +70,7 @@ type SaveStatus = "saved" | "dirty" | "saving" | "error";
 interface MetaFields {
   title: string;
   description: string;
+  source: string;
   confirmedAt: string;
   priceAmount: string;
   priceCurrency: string;
@@ -85,6 +88,7 @@ function metaPayload(m: MetaFields): CommissionUpdate {
   return {
     title: m.title.trim() || null,
     description: m.description || null,
+    source: m.source.trim() || null,
     confirmed_at: m.confirmedAt || null,
     price_amount: m.priceAmount || null,
     price_currency: m.priceAmount ? m.priceCurrency : null,
@@ -103,6 +107,7 @@ function fieldsFromDetail(d: CommissionDetail): MetaFields {
   return {
     title: d.title ?? "",
     description: d.description ?? "",
+    source: d.source ?? "",
     confirmedAt: d.confirmed_at ? d.confirmed_at.slice(0, 10) : "",
     priceAmount: d.price_amount ?? "",
     priceCurrency: d.price_currency ?? "USD",
@@ -152,6 +157,8 @@ export function EditPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const sourceOptions = useSources();
+  const [source, setSource] = useState("");
   const [confirmedAt, setConfirmedAt] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("USD");
@@ -279,6 +286,7 @@ export function EditPage() {
     const f = fieldsFromDetail(commission);
     setTitle(f.title);
     setDescription(f.description);
+    setSource(f.source);
     setConfirmedAt(f.confirmedAt);
     setPriceAmount(f.priceAmount);
     setPriceCurrency(f.priceCurrency);
@@ -314,6 +322,7 @@ export function EditPage() {
     return {
       title,
       description,
+      source,
       confirmedAt,
       priceAmount,
       priceCurrency,
@@ -339,6 +348,7 @@ export function EditPage() {
     initialLoading,
     title,
     description,
+    source,
     confirmedAt,
     priceAmount,
     priceCurrency,
@@ -741,6 +751,32 @@ export function EditPage() {
             version={coverVersion}
             onStage={setPendingFocal}
           />
+          <FieldGroup
+            label={EDITABLE_FIELDS.source}
+            visibility={
+              fieldVis("source") && (
+                <FieldVisibilityToggle
+                  value={fieldVis("source")!.public}
+                  effective={fieldVis("source")!.effective_public}
+                  onChange={(v) => setFieldVisibility("source", v)}
+                  ariaLabel="Source visibility"
+                />
+              )
+            }
+          >
+            <input
+              className="field"
+              aria-label="Source"
+              placeholder="Bluesky, Twitter, QQ…"
+              autoComplete="off"
+              list="commission-sources"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            />
+            <datalist id="commission-sources">
+              {sourceOptions?.map((name) => <option key={name} value={name} />)}
+            </datalist>
+          </FieldGroup>
           <FieldGroup
             label={EDITABLE_FIELDS.confirmed_at}
             visibility={

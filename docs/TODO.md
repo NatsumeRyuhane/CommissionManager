@@ -303,6 +303,13 @@
     concrete values supplied alongside it. Surfaced as a `(none)` chip in each
     of those popover groups (`crud.matches_multi_filter`)
 - [x] UX pass: persistent gallery filters + edit-page auto-save
+  - Optional commission source with private defaults, per-work visibility, source
+    suggestions and filtering (including unset values) in the API.
+  - Source autocompletes previously used channels in the editor and autosaves
+    alongside price and confirmation date. Public sources appear on the detail page.
+  - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
+  - The gallery filter menu scrolls within the viewport and puts rating and status
+    first, followed by sources, categories, characters, tags and artists.
   - Gallery search/filter selections (query, category/tag/character/artist
     chips, rating + status picks, sort/order) persist to `localStorage`
     (`cmgr:gallery-filters`) so reopening the gallery restores the last view.

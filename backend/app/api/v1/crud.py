@@ -83,6 +83,7 @@ FIELD_DEFAULTS: dict[str, bool] = {
     "rating": True,
     "characters": True,
     "artists": True,
+    "source": False,
     "confirmed_at": False,
     "price": False,
 }
@@ -296,6 +297,7 @@ def create_commission(db: Session, data: CommissionCreate) -> Commission:
         description=data.description,
         rating=data.rating,
         status=data.status,
+        source=data.source,
         confirmed_at=data.confirmed_at,
         price_amount=data.price_amount,
         price_currency=data.price_currency,
@@ -341,10 +343,10 @@ def create_commission(db: Session, data: CommissionCreate) -> Commission:
 
 def update_commission(db: Session, commission: Commission, data: CommissionUpdate) -> Commission:
     meta = commission.meta
-    # title is nullable: an explicit null/blank clears it, so omission is
-    # detected via model_fields_set instead of a None sentinel
-    if "title" in data.model_fields_set:
-        meta.title = data.title
+    # An explicit null or blank clears these fields. Omission preserves them.
+    for field in ("title", "source"):
+        if field in data.model_fields_set:
+            setattr(meta, field, getattr(data, field))
     for field in (
         "description",
         "rating",
@@ -615,6 +617,14 @@ def _effective_field_public(
     return override if override is not None else context.fields[field]
 
 
+def visible_source(
+    commission: Commission, context: VisibilityContext, include_private: bool
+) -> str | None:
+    if not include_private and not _effective_field_public(commission, "source", context):
+        return None
+    return commission.meta.source if commission.meta else None
+
+
 def categories_of(commission: Commission) -> list[str]:
     return [la.name for la in commission.labels if la.type == LabelType.category]
 
@@ -870,6 +880,7 @@ def serialize_detail(
             and (include_private or _effective_field_public(commission, "description", visibility_context))
             else None
         ),
+        source=visible_source(commission, visibility_context, include_private),
         confirmed_at=(
             meta.confirmed_at
             if meta
@@ -943,6 +954,7 @@ def serialize_copy_json(commission: Commission) -> CopyJsonOut:
     return CopyJsonOut(
         id=commission.id,
         title=(meta.title if meta else None) or f"#{commission.id}",
+        source=meta.source if meta else None,
         confirmed_at=meta.confirmed_at if meta else None,
         category=cats[0] if cats else None,
         rating=meta.rating if meta else None,

@@ -72,7 +72,7 @@ function toQuery(params: ListParams): string {
   if (params.order) sp.set("order", params.order);
   if (params.limit != null) sp.set("limit", String(params.limit));
   if (params.offset != null) sp.set("offset", String(params.offset));
-  for (const key of ["categories", "tags", "rating", "status", "characters", "artists", "formats"] as const) {
+  for (const key of ["categories", "tags", "rating", "status", "characters", "artists", "sources", "formats"] as const) {
     for (const v of params[key] ?? []) sp.append(key, v);
   }
   const s = sp.toString();
@@ -188,6 +188,7 @@ export const api = {
     }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
 
+  sources: () => request<string[]>("/commissions/sources"),
   listCommissions: (params: ListParams = {}) =>
     request<CommissionListItem[]>(`/commissions${toQuery(params)}`),
   listCommissionsPaged: (params: ListParams = {}) =>
