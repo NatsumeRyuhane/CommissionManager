@@ -234,9 +234,9 @@
     plumbing) — the topmost stage is the most recent update, so the "date" sort,
     date_from/date_to filters, and character-page recency derive from the topmost stage's
     start date (fallback: created_at). Copy-JSON loses its `date` key
-  - SFW by default: a General/Mature/Adult content gate in the gallery top controls,
-    cumulative (Mature ⊇ General, Adult ⊇ all), persisted in localStorage; popover rating
-    filters are pruned/disabled above the gate
+  - The toolbar and popup share independent General, Mature and Adult filters.
+    The gallery starts on General and resets to General. Turning all ratings
+    off shows a prompt to select a rating.
   - Search & filter popover gains Tags, Characters, and Artists chip groups
 - [x] Live-togglable direct-to-S3 uploads (issue #26)
   - `app_settings.allow_direct_upload` (Settings → Storage toggle, default off);
@@ -315,8 +315,7 @@
   - Gallery search/filter selections (query, category/tag/character/artist
     chips, rating + status picks, sort/order) persist to `localStorage`
     (`cmgr:gallery-filters`) so reopening the gallery restores the last view.
-    The rating gate keeps its own key and persisted rating picks above the
-    current ceiling are pruned on hydrate
+    Existing explicit rating picks carry over to the shared selector.
   - **Breaking (UX):** the edit page has no manual Save. Metadata, the staged
     cover focal, and visibility edits are buffered and flushed 5 s after the
     last change, applied to the backend one unit at a time. A passive status

@@ -33,27 +33,21 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const RATING_ORDER: Rating[] = ["general", "mature", "adult"];
 const STATUS_ORDER: CommissionStatus[] = ["ongoing", "completed"];
-const MAX_RATING_KEY = "cmgr:max-rating";
 const FILTERS_KEY = "cmgr:gallery-filters";
 
 /** Sentinel the API recognizes in a list filter to mean "nothing set" for that
  * field. Mirrors NONE_SENTINEL in the backend crud layer. */
 const NONE_SENTINEL = "__none__";
 
-/** The site starts SFW: only the stored gate can raise it past General. */
-function readMaxRating(): Rating {
-  try {
-    const raw = window.localStorage.getItem(MAX_RATING_KEY);
-    if (raw === "mature" || raw === "adult") return raw;
-  } catch {
-    /* storage unavailable */
-  }
-  return "general";
+/** Keep explicit picks from older builds. An empty legacy list meant the
+ * toolbar supplied the filter, whereas an empty selection now hides all work. */
+function readRatings(p: Record<string, unknown>): Rating[] {
+  if (Array.isArray(p.selectedRatings) && p.selectedRatings.length === 0) return [];
+  const selected = onlyStrings(p.selectedRatings ?? p.ratings);
+  const valid = RATING_ORDER.filter((r) => selected.includes(r));
+  return valid.length ? valid : ["general"];
 }
 
-/** Filter selections persisted across sessions so reopening the gallery keeps
- * whatever the user last narrowed to. The rating gate has its own key
- * (MAX_RATING_KEY) and is intentionally excluded. */
 interface StoredFilters {
   q: string;
   cats: string[];
@@ -61,7 +55,7 @@ interface StoredFilters {
   chars: string[];
   artists: string[];
   sources: string[];
-  ratings: string[];
+  selectedRatings: Rating[];
   statuses: string[];
   sortBy: Sort;
   order: "asc" | "desc";
@@ -87,7 +81,7 @@ function readStoredFilters(): Partial<StoredFilters> {
       chars: onlyStrings(p.chars),
       artists: onlyStrings(p.artists),
       sources: onlyStrings(p.sources),
-      ratings: onlyStrings(p.ratings),
+      selectedRatings: readRatings(p),
       statuses: onlyStrings(p.statuses),
       // Older builds persisted "date" even when nobody touched the sort control.
       sortBy: p.sortBy === "date" || p.sortBy === "title" || p.sortBy === "random" || p.sortBy === "popular"
@@ -164,8 +158,6 @@ export function GalleryPage() {
   // observed to auto-load the next page before the real bottom comes into view
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate filters from the previous session once on mount; the rating gate is
-  // read separately so persisted rating picks can be pruned against it below.
   const stored = useMemo(readStoredFilters, []);
   const [q, setQ] = useState(() => stored.q ?? "");
   const [cats, setCats] = useState<string[]>(() => onlyStrings(stored.cats));
@@ -181,13 +173,8 @@ export function GalleryPage() {
       : sourcePicks,
     [sourcePicks, allSources],
   );
-  const [ratings, setRatings] = useState<string[]>(() => {
-    // a stored pick above the current gate is dropped — the gate is the ceiling
-    const allowed = RATING_ORDER.slice(0, RATING_ORDER.indexOf(readMaxRating()) + 1);
-    return onlyStrings(stored.ratings).filter((r) => allowed.includes(r as Rating));
-  });
+  const [ratings, setRatings] = useState<Rating[]>(() => stored.selectedRatings ?? ["general"]);
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
-  const [maxRating, setMaxRating] = useState<Rating>(readMaxRating);
   const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
   const [seed, setSeed] = useState(gallerySeed);
   const [order, setOrder] = useState<"asc" | "desc">(() =>
@@ -198,11 +185,6 @@ export function GalleryPage() {
   const [allTags, setAllTags] = useState<string[]>([]);
   const [allChars, setAllChars] = useState<string[]>([]);
   const [allArtists, setAllArtists] = useState<string[]>([]);
-
-  const allowedRatings = useMemo(
-    () => RATING_ORDER.slice(0, RATING_ORDER.indexOf(maxRating) + 1),
-    [maxRating],
-  );
 
   function nextOrder(mode: Sort) {
     if (mode === sort) return order === "desc" ? "asc" : "desc";
@@ -217,18 +199,6 @@ export function GalleryPage() {
       setOrder(nextOrder(next));
     }
     setSort(next);
-  }
-
-  function setGate(next: Rating) {
-    setMaxRating(next);
-    try {
-      window.localStorage.setItem(MAX_RATING_KEY, next);
-    } catch {
-      /* storage unavailable */
-    }
-    // explicit rating filters above the lowered gate are pruned
-    const kept = RATING_ORDER.slice(0, RATING_ORDER.indexOf(next) + 1);
-    setRatings((current) => current.filter((r) => kept.includes(r as Rating)));
   }
 
   // filter options come from the taxonomy, not the current page
@@ -260,7 +230,7 @@ export function GalleryPage() {
         chars,
         artists,
         sources: allSources ? sources : sourcePicks,
-        ratings,
+        selectedRatings: ratings,
         statuses,
         sortBy: sort,
         order,
@@ -272,7 +242,6 @@ export function GalleryPage() {
   }, [q, cats, tags, chars, artists, sources, allSources, sourcePicks, ratings, statuses, sort, order]);
 
   const query = useMemo<ListParams>(() => {
-    const allRatings = allowedRatings.length === RATING_ORDER.length;
     return {
       q: q || undefined,
       categories: cats,
@@ -281,21 +250,30 @@ export function GalleryPage() {
       artists,
       sources,
       status: statuses,
-      rating: ratings.length ? ratings : allRatings ? [] : allowedRatings,
+      rating: ratings,
       sort,
       ...(sort === "random" ? { seed } : { order }),
       limit: PAGE_SIZE,
     };
   // A change of viewer also invalidates the current page and its offset.
-  }, [q, cats, tags, chars, artists, sources, ratings, statuses, allowedRatings, sort, seed, order, canWrite]);
+  }, [q, cats, tags, chars, artists, sources, ratings, statuses, sort, seed, order, canWrite]);
 
   // An offset belongs to exactly one query. Reset synchronously when the
   // filters or shuffle change, even if a previous page is still in flight.
   const offset = page?.query === query ? page.offset : 0;
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setError(null);
+    // The API treats an omitted rating as unrestricted. Selecting nothing
+    // must never reveal ratings the viewer has switched off.
+    if (!query.rating?.length) {
+      setItems([]);
+      setTotal(0);
+      setNextPage(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     api
       .listCommissionsPaged({ ...query, offset })
       .then((res) => {
@@ -351,7 +329,7 @@ export function GalleryPage() {
     chars.length +
     artists.length +
     sources.length +
-    ratings.length +
+    (ratings.length === 1 && ratings[0] === "general" ? 0 : ratings.length) +
     statuses.length +
     (q ? 1 : 0);
 
@@ -362,11 +340,11 @@ export function GalleryPage() {
     setChars([]);
     setArtists([]);
     setSourcePicks([]);
-    setRatings([]);
+    setRatings(["general"]);
     setStatuses([]);
   }
 
-  function toggle(list: string[], set: (v: string[]) => void, value: string) {
+  function toggle<T extends string>(list: T[], set: (v: T[]) => void, value: T) {
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   }
 
@@ -384,23 +362,23 @@ export function GalleryPage() {
 
   return (
     <div className="app">
-      {/* tools in order of use: rating gate, sort, search & filter; the
+      {/* tools in order of use: rating filters, sort, search & filter; the
           rarely used Characters link comes last and collapses to its icon
           first when the bar is cramped */}
       <TopBar meta={<span className="mono-sm muted">{total} works</span>}>
         <div
-          className="gallery-segments rating-gate"
+          className="gallery-segments"
           role="group"
-          aria-label="Maximum content rating"
-          title="Show content rated up to the selected level"
+          aria-label="Filter by rating"
+          title="Select one or more ratings"
         >
           {RATING_ORDER.map((r) => (
             <button
               key={r}
               type="button"
-              className={maxRating === r ? `active ${r}` : ""}
-              aria-pressed={maxRating === r}
-              onClick={() => setGate(r)}
+              className={ratings.includes(r) ? `active ${r}` : ""}
+              aria-pressed={ratings.includes(r)}
+              onClick={() => toggle(ratings, setRatings, r)}
             >
               {capitalize(r)}
             </button>
@@ -465,25 +443,20 @@ export function GalleryPage() {
                 </div>
                 <div className="label">Rating</div>
                 <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                  {RATING_ORDER.map((r) => {
-                    const gated = !allowedRatings.includes(r);
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        className="chip-button"
-                        disabled={gated}
-                        aria-pressed={ratings.includes(r)}
-                        onClick={() => toggle(ratings, setRatings, r)}
-                        title={gated ? "Raise the content gate to include this rating" : undefined}
-                      >
-                        <Chip kind="rating" ghost={!ratings.includes(r)}>
-                          {ratings.includes(r) ? "✓ " : ""}
-                          {capitalize(r)}
-                        </Chip>
-                      </button>
-                    );
-                  })}
+                  {RATING_ORDER.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className="chip-button"
+                      aria-pressed={ratings.includes(r)}
+                      onClick={() => toggle(ratings, setRatings, r)}
+                    >
+                      <Chip kind="rating" ghost={!ratings.includes(r)}>
+                        {ratings.includes(r) ? "✓ " : ""}
+                        {capitalize(r)}
+                      </Chip>
+                    </button>
+                  ))}
                 </div>
                 <div className="label">Status</div>
                 <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
@@ -573,7 +546,15 @@ export function GalleryPage() {
       {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
       {!loading && !error && items.length === 0 && (
         <div className="empty-state">
-          {activeCount > 0 ? (
+          {!ratings.length ? (
+            <>
+              <SearchX />
+              <p>Select a rating to see commissions.</p>
+              <button className="btn sm" onClick={() => setRatings(["general"])}>
+                Show General
+              </button>
+            </>
+          ) : activeCount > 0 ? (
             <>
               <SearchX />
               <p>Nothing matches these filters.</p>
