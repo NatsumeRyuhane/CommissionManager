@@ -10,6 +10,7 @@ export type VisibilityFieldKey =
   | "rating"
   | "characters"
   | "artists"
+  | "source"
   | "confirmed_at"
   | "price";
 
@@ -80,6 +81,7 @@ export interface CommissionNode {
 
 export interface CommissionDetail extends CommissionListItem {
   description: string | null;
+  source: string | null;
   confirmed_at: string | null;
   price_amount: string | null;
   price_currency: string | null;
@@ -94,6 +96,7 @@ export interface CommissionCreate {
   description?: string | null;
   rating?: Rating;
   status?: CommissionStatus;
+  source?: string | null;
   confirmed_at?: string | null;
   price_amount?: string | null;
   price_currency?: string | null;
@@ -123,6 +126,7 @@ export interface ListParams {
   status?: string[];
   characters?: string[];
   artists?: string[];
+  sources?: string[];
   formats?: string[];
   sort?: "random" | "popular" | "date" | "title";
   seed?: number;

@@ -19,6 +19,7 @@ import { Chip } from "../components/Chip";
 import { FaGallery } from "../components/FaGallery";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
+import { useSources } from "../hooks/useSources";
 
 const PAGE_SIZE = 24;
 type Sort = NonNullable<ListParams["sort"]>;
@@ -59,6 +60,7 @@ interface StoredFilters {
   tags: string[];
   chars: string[];
   artists: string[];
+  sources: string[];
   ratings: string[];
   statuses: string[];
   sortBy: Sort;
@@ -84,6 +86,7 @@ function readStoredFilters(): Partial<StoredFilters> {
       tags: onlyStrings(p.tags),
       chars: onlyStrings(p.chars),
       artists: onlyStrings(p.artists),
+      sources: onlyStrings(p.sources),
       ratings: onlyStrings(p.ratings),
       statuses: onlyStrings(p.statuses),
       // Older builds persisted "date" even when nobody touched the sort control.
@@ -106,7 +109,7 @@ function FilterChips({
   onToggle,
 }: {
   label: string;
-  kind: "cat" | "tag" | "char" | "artist";
+  kind: "cat" | "tag" | "char" | "artist" | "source";
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
@@ -169,6 +172,15 @@ export function GalleryPage() {
   const [tags, setTags] = useState<string[]>(() => onlyStrings(stored.tags));
   const [chars, setChars] = useState<string[]>(() => onlyStrings(stored.chars));
   const [artists, setArtists] = useState<string[]>(() => onlyStrings(stored.artists));
+  const allSources = useSources();
+  const [sourcePicks, setSourcePicks] = useState<string[]>(() => onlyStrings(stored.sources));
+  // Never apply a saved private filter after sign-out or after its last use is removed.
+  const sources = useMemo(
+    () => sourcePicks.length
+      ? sourcePicks.filter((s) => s === NONE_SENTINEL || allSources?.includes(s))
+      : sourcePicks,
+    [sourcePicks, allSources],
+  );
   const [ratings, setRatings] = useState<string[]>(() => {
     // a stored pick above the current gate is dropped — the gate is the ceiling
     const allowed = RATING_ORDER.slice(0, RATING_ORDER.indexOf(readMaxRating()) + 1);
@@ -247,6 +259,7 @@ export function GalleryPage() {
         tags,
         chars,
         artists,
+        sources: allSources ? sources : sourcePicks,
         ratings,
         statuses,
         sortBy: sort,
@@ -256,7 +269,7 @@ export function GalleryPage() {
     } catch {
       /* storage unavailable */
     }
-  }, [q, cats, tags, chars, artists, ratings, statuses, sort, order]);
+  }, [q, cats, tags, chars, artists, sources, allSources, sourcePicks, ratings, statuses, sort, order]);
 
   const query = useMemo<ListParams>(() => {
     const allRatings = allowedRatings.length === RATING_ORDER.length;
@@ -266,13 +279,15 @@ export function GalleryPage() {
       tags,
       characters: chars,
       artists,
+      sources,
       status: statuses,
       rating: ratings.length ? ratings : allRatings ? [] : allowedRatings,
       sort,
       ...(sort === "random" ? { seed } : { order }),
       limit: PAGE_SIZE,
     };
-  }, [q, cats, tags, chars, artists, ratings, statuses, allowedRatings, sort, seed, order]);
+  // A change of viewer also invalidates the current page and its offset.
+  }, [q, cats, tags, chars, artists, sources, ratings, statuses, allowedRatings, sort, seed, order, canWrite]);
 
   // An offset belongs to exactly one query. Reset synchronously when the
   // filters or shuffle change, even if a previous page is still in flight.
@@ -335,6 +350,7 @@ export function GalleryPage() {
     tags.length +
     chars.length +
     artists.length +
+    sources.length +
     ratings.length +
     statuses.length +
     (q ? 1 : 0);
@@ -345,6 +361,7 @@ export function GalleryPage() {
     setTags([]);
     setChars([]);
     setArtists([]);
+    setSourcePicks([]);
     setRatings([]);
     setStatuses([]);
   }
@@ -485,6 +502,15 @@ export function GalleryPage() {
                     </button>
                   ))}
                 </div>
+                {(canWrite || allSources?.length || sources.length) ? (
+                  <FilterChips
+                    label="Sources"
+                    kind="source"
+                    options={allSources ?? []}
+                    selected={sources}
+                    onToggle={(value) => toggle(sources, setSourcePicks, value)}
+                  />
+                ) : null}
                 <FilterChips
                   label="Categories"
                   kind="cat"

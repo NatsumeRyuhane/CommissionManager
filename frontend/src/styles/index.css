@@ -325,6 +325,7 @@ a.crumb-label:hover { color: var(--ink); }
 .chip.rating { background: var(--rate-bg); color: var(--rate-fg); }
 .chip.char { background: var(--char-bg); color: var(--char-fg); }
 .chip.artist { background: var(--artist-bg); color: var(--artist-fg); }
+.chip.source { background: var(--paper-2); color: var(--ink); }
 .chip.status { background: var(--status-bg); color: var(--status-fg); }
 .chip.ghost { background: transparent; border: 1px dashed var(--rule-2); color: var(--mute); }
 .chip .x {
@@ -752,6 +753,11 @@ a.chip:hover,
   overscroll-behavior-y: contain;
   padding: 16px;
   border-radius: inherit;
+}
+.popover-body .chip-button { max-width: 100%; }
+.popover-body .chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .popover::before {
   content: "";
