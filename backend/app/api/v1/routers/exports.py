@@ -149,6 +149,7 @@ def _settings_export(db: Session) -> dict[str, object] | None:
         return None
     return {
         "site_title": settings.site_title,
+        "filter_order": crud.site_settings_out(settings).filter_order,
         "visibility_preset": settings.visibility_preset.value,
         "default_commission_visibility": settings.default_commission_visibility.value,
         "default_stage_visibility": settings.default_stage_visibility.value,

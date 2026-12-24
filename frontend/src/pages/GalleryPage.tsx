@@ -14,9 +14,9 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 
 import { api } from "../api/client";
-import type { CommissionListItem, CommissionStatus, ListParams, Rating } from "../api/types";
-import { Chip } from "../components/Chip";
+import type { CommissionListItem, CommissionStatus, ListParams, Rating, SiteSettings } from "../api/types";
 import { FaGallery } from "../components/FaGallery";
+import { GalleryFilterMenu, NONE_SENTINEL } from "../components/GalleryFilterMenu";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
 import { useSources } from "../hooks/useSources";
@@ -35,10 +35,6 @@ const RATING_ORDER: Rating[] = ["general", "mature", "adult"];
 const STATUS_ORDER: CommissionStatus[] = ["ongoing", "completed"];
 const FILTERS_KEY = "cmgr:gallery-filters";
 
-/** Sentinel the API recognizes in a list filter to mean "nothing set" for that
- * field. Mirrors NONE_SENTINEL in the backend crud layer. */
-const NONE_SENTINEL = "__none__";
-
 /** Keep explicit picks from older builds. An empty legacy list meant the
  * toolbar supplied the filter, whereas an empty selection now hides all work. */
 function readRatings(p: Record<string, unknown>): Rating[] {
@@ -55,7 +51,7 @@ interface StoredFilters {
   chars: string[];
   artists: string[];
   sources: string[];
-  selectedRatings: Rating[];
+  selectedRatings: string[];
   statuses: string[];
   sortBy: Sort;
   order: "asc" | "desc";
@@ -95,54 +91,14 @@ function readStoredFilters(): Partial<StoredFilters> {
   return {};
 }
 
-function FilterChips({
-  label,
-  kind,
-  options,
-  selected,
-  onToggle,
-}: {
-  label: string;
-  kind: "cat" | "tag" | "char" | "artist" | "source";
-  options: string[];
-  selected: string[];
-  onToggle: (value: string) => void;
-}) {
-  const noneSelected = selected.includes(NONE_SENTINEL);
-  return (
-    <>
-      <div className="label">{label}</div>
-      <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-        {/* special filter: match commissions with nothing set for this field */}
-        <button
-          type="button"
-          className="chip-button"
-          aria-pressed={noneSelected}
-          onClick={() => onToggle(NONE_SENTINEL)}
-          title={`Show commissions with no ${label.toLowerCase()}`}
-        >
-          <Chip kind={kind} ghost={!noneSelected}>
-            {noneSelected ? "✓ " : ""}
-            (none)
-          </Chip>
-        </button>
-        {options.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="chip-button"
-            aria-pressed={selected.includes(value)}
-            onClick={() => onToggle(value)}
-          >
-            <Chip kind={kind} ghost={!selected.includes(value)}>
-              {selected.includes(value) ? "✓ " : ""}
-              {value}
-            </Chip>
-          </button>
-        ))}
-      </div>
-    </>
-  );
+function filterGroup(options: string[], selected: string[], set: (values: string[]) => void) {
+  return {
+    options,
+    selected,
+    toggle(value: string) {
+      set(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value]);
+    },
+  };
 }
 
 export function GalleryPage() {
@@ -173,13 +129,14 @@ export function GalleryPage() {
       : sourcePicks,
     [sourcePicks, allSources],
   );
-  const [ratings, setRatings] = useState<Rating[]>(() => stored.selectedRatings ?? ["general"]);
+  const [ratings, setRatings] = useState<string[]>(() => stored.selectedRatings ?? ["general"]);
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
   const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
   const [seed, setSeed] = useState(gallerySeed);
   const [order, setOrder] = useState<"asc" | "desc">(() =>
     stored.order === "asc" ? "asc" : "desc",
   );
+  const [site, setSite] = useState<SiteSettings | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [allCats, setAllCats] = useState<string[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -201,8 +158,9 @@ export function GalleryPage() {
     setSort(next);
   }
 
-  // filter options come from the taxonomy, not the current page
+  // Share one site settings request between the title and the filter menu.
   useEffect(() => {
+    api.getSiteSettings().then(setSite).catch(() => undefined);
     api
       .labels()
       .then((ls) => {
@@ -344,9 +302,7 @@ export function GalleryPage() {
     setStatuses([]);
   }
 
-  function toggle<T extends string>(list: T[], set: (v: T[]) => void, value: T) {
-    set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
-  }
+  const ratingFilter = filterGroup(RATING_ORDER, ratings, setRatings);
 
   // creates immediately from the site's stage template and lands on the edit page
   async function createNew() {
@@ -365,7 +321,10 @@ export function GalleryPage() {
       {/* tools in order of use: rating filters, sort, search & filter; the
           rarely used Characters link comes last and collapses to its icon
           first when the bar is cramped */}
-      <TopBar meta={<span className="mono-sm muted">{total} works</span>}>
+      <TopBar
+        siteTitle={site?.site_title ?? "Commissions"}
+        meta={<span className="mono-sm muted">{total} works</span>}
+      >
         <div
           className="gallery-segments"
           role="group"
@@ -378,7 +337,7 @@ export function GalleryPage() {
               type="button"
               className={ratings.includes(r) ? `active ${r}` : ""}
               aria-pressed={ratings.includes(r)}
-              onClick={() => toggle(ratings, setRatings, r)}
+              onClick={() => ratingFilter.toggle(r)}
             >
               {capitalize(r)}
             </button>
@@ -430,96 +389,24 @@ export function GalleryPage() {
           </button>
           {filterOpen && <div className="popover-scrim" onClick={() => setFilterOpen(false)} />}
           {filterOpen && (
-            <div className="popover">
-              <div className="popover-body">
-                <div className="row gap-8" style={{ marginBottom: 12 }}>
-                  <input
-                    className="field"
-                    placeholder="Search title, description…"
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    autoFocus
-                  />
-                </div>
-                <div className="label">Rating</div>
-                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                  {RATING_ORDER.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      className="chip-button"
-                      aria-pressed={ratings.includes(r)}
-                      onClick={() => toggle(ratings, setRatings, r)}
-                    >
-                      <Chip kind="rating" ghost={!ratings.includes(r)}>
-                        {ratings.includes(r) ? "✓ " : ""}
-                        {capitalize(r)}
-                      </Chip>
-                    </button>
-                  ))}
-                </div>
-                <div className="label">Status</div>
-                <div className="row wrap gap-4" style={{ marginBottom: 12 }}>
-                  {STATUS_ORDER.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="chip-button"
-                      aria-pressed={statuses.includes(s)}
-                      onClick={() => toggle(statuses, setStatuses, s)}
-                    >
-                      <Chip kind="status" ghost={!statuses.includes(s)}>
-                        {statuses.includes(s) ? "✓ " : ""}
-                        {capitalize(s)}
-                      </Chip>
-                    </button>
-                  ))}
-                </div>
-                {(canWrite || allSources?.length || sources.length) ? (
-                  <FilterChips
-                    label="Sources"
-                    kind="source"
-                    options={allSources ?? []}
-                    selected={sources}
-                    onToggle={(value) => toggle(sources, setSourcePicks, value)}
-                  />
-                ) : null}
-                <FilterChips
-                  label="Categories"
-                  kind="cat"
-                  options={allCats}
-                  selected={cats}
-                  onToggle={(value) => toggle(cats, setCats, value)}
-                />
-                <FilterChips
-                  label="Characters"
-                  kind="char"
-                  options={allChars}
-                  selected={chars}
-                  onToggle={(value) => toggle(chars, setChars, value)}
-                />
-                <FilterChips
-                  label="Tags"
-                  kind="tag"
-                  options={allTags}
-                  selected={tags}
-                  onToggle={(value) => toggle(tags, setTags, value)}
-                />
-                <FilterChips
-                  label="Artists"
-                  kind="artist"
-                  options={allArtists}
-                  selected={artists}
-                  onToggle={(value) => toggle(artists, setArtists, value)}
-                />
-                <div className="row" style={{ justifyContent: "space-between" }}>
-                  <button className="btn sm ghost" onClick={resetFilters}>
-                    Reset all
-                  </button>
-                  <span className="mono-sm">{total} results</span>
-                </div>
-              </div>
-            </div>
+            <GalleryFilterMenu
+              order={site?.filter_order}
+              search={q}
+              onSearch={setQ}
+              total={total}
+              onReset={resetFilters}
+              groups={{
+                rating: ratingFilter,
+                status: filterGroup(STATUS_ORDER, statuses, setStatuses),
+                sources: canWrite || allSources?.length || sources.length
+                  ? filterGroup(allSources ?? [], sources, setSourcePicks)
+                  : null,
+                categories: filterGroup(allCats, cats, setCats),
+                characters: filterGroup(allChars, chars, setChars),
+                tags: filterGroup(allTags, tags, setTags),
+                artists: filterGroup(allArtists, artists, setArtists),
+              }}
+            />
           )}
         </div>
         {canWrite && (

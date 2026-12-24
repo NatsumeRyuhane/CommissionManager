@@ -312,6 +312,8 @@
   - The mobile toolbar fade stays inside the rounded corner during horizontal scrolling.
   - The gallery filter menu scrolls within the viewport and puts rating and status
     first, followed by sources, categories, characters, tags and artists.
+    Admins can reorder groups in Settings → Site. The gallery uses that order for
+    everyone while filter selections stay local to each browser.
   - Gallery search/filter selections (query, category/tag/character/artist
     chips, rating + status picks, sort/order) persist to `localStorage`
     (`cmgr:gallery-filters`) so reopening the gallery restores the last view.

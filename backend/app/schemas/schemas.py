@@ -533,8 +533,14 @@ class VisibilitySettingsUpdate(_SharedSettingsUpdate):
     stage_defaults: list[VisibilityStageDefaultIn] | None = None
 
 
+DEFAULT_FILTER_ORDER = (
+    "rating", "status", "sources", "categories", "characters", "tags", "artists",
+)
+
+
 class SiteSettingsOut(BaseModel):
     site_title: str
+    filter_order: list[str]
     default_stage_names: list[str]
     allow_public_original_download: bool
     allow_direct_upload: bool
@@ -544,6 +550,15 @@ class SiteSettingsOut(BaseModel):
 class SiteSettingsUpdate(_SharedSettingsUpdate):
     site_title: str | None = Field(default=None, max_length=120)
     allow_direct_upload: bool | None = None
+
+    filter_order: list[str] | None = None
+
+    @field_validator("filter_order")
+    @classmethod
+    def validate_filter_order(cls, order: list[str] | None) -> list[str] | None:
+        if order is not None and sorted(order) != sorted(DEFAULT_FILTER_ORDER):
+            raise ValueError("Include each gallery filter group exactly once")
+        return order
 
     @field_validator("site_title")
     @classmethod

@@ -2,8 +2,10 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Copy, Eye, EyeOff, Plus, X } from "lucide-react";
 
 import { api } from "../api/client";
+import { DEFAULT_FILTER_ORDER } from "../api/types";
 import type {
   ApiKey,
+  FilterGroup,
   SiteSettings,
   StorageSettings,
   Visibility,
@@ -202,7 +204,10 @@ export function SettingsPage() {
                 setSaving(true);
                 setError(null);
                 try {
-                  setSite(await api.updateSiteSettings({ site_title: site.site_title }));
+                  setSite(await api.updateSiteSettings({
+                    site_title: site.site_title,
+                    filter_order: site.filter_order,
+                  }));
                 } catch (e) {
                   setError(String(e));
                 } finally {
@@ -425,6 +430,18 @@ function SitePanel({
   onChange: (next: SiteSettings) => void;
   onSave: () => void;
 }) {
+  const [dragged, setDragged] = useState<FilterGroup | null>(null);
+  const [target, setTarget] = useState<FilterGroup | null>(null);
+  const order = site.filter_order ?? DEFAULT_FILTER_ORDER;
+
+  function move(name: FilterGroup, to: number) {
+    if (busy || order[to] === name) return;
+    const next = [...order];
+    next.splice(order.indexOf(name), 1);
+    next.splice(to, 0, name);
+    onChange({ ...site, filter_order: next });
+  }
+
   return (
     <section>
       <div className="settings-heading">
@@ -451,6 +468,64 @@ function SitePanel({
             maxLength={120}
           />
         </label>
+      </div>
+
+      <div className="settings-panel">
+        <div className="settings-panel-title">Gallery filter order</div>
+        <p className="settings-help">
+          Use the arrows or drag groups to change the order everyone sees in Search &amp; filter.
+        </p>
+        <div className="settings-list">
+          {order.map((key, index) => {
+            const name = key.charAt(0).toUpperCase() + key.slice(1);
+            return (
+              <div
+                key={key}
+                className={target === key ? "settings-list-row reorder-target" : "settings-list-row"}
+                onDragOver={(e) => {
+                  if (busy || !dragged) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  setTarget(key);
+                }}
+                onDragLeave={() => setTarget((current) => current === key ? null : current)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragged) move(dragged, index);
+                  setTarget(null);
+                  setDragged(null);
+                }}
+              >
+                <span>{name}</span>
+                <StageReorder
+                  name={name}
+                  index={index}
+                  count={order.length}
+                  busy={busy}
+                  onMove={(to) => move(key, to)}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/x-gallery-filter", key);
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragged(key);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setTarget(null);
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="btn sm ghost"
+          style={{ marginTop: 10 }}
+          disabled={busy || order.every((key, i) => key === DEFAULT_FILTER_ORDER[i])}
+          onClick={() => onChange({ ...site, filter_order: [...DEFAULT_FILTER_ORDER] })}
+        >
+          Restore default order
+        </button>
       </div>
     </section>
   );

@@ -122,6 +122,7 @@ Table storage_objects {
 
 Table app_settings {
   id                            integer           [pk]
+  filter_order                  json              [Note: 'Ordered gallery filter keys. Null uses the default order.']
   site_title                    varchar           [not null, default: 'Commissions']
   default_stage_names           varchar           [not null, default: 'Delivered, Color, Lineart, Sketching', note: 'comma-separated stage template for new commissions, display order (first = topmost)']
   allow_public_original_download boolean          [not null, default: true, note: 'when false, visitors get lossy derivatives only: /raw and png derivatives require write access']

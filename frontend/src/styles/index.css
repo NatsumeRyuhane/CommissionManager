@@ -1213,6 +1213,7 @@ a.chip:hover,
 @media (min-width: 481px) {
   .stage-default-row > input { grid-column: 2; }
 }
+.settings-list-row.reorder-target,
 .stage-default-row.reorder-target {
   outline: 2px dashed var(--accent);
   outline-offset: 3px;
