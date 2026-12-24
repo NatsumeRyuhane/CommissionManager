@@ -34,6 +34,8 @@
   - [x] `commissions/{id}/copy-json` (the documented agent payload, no credentials)
   - [x] list endpoint with search / filter / sort
   - [x] Seeded random ordering across commission pages and filtered subsets
+  - [x] Anonymous likes for publicly visible commissions, reversible by token, with
+    counts on list and detail responses and popularity sorting before pagination
   - [x] list pagination (`limit`/`offset`) + `X-Total-Count` header
   - [x] `labels`, `characters`, `artists` read
   - [x] Case-insensitive taxonomy uniqueness and literal typeahead matching
@@ -67,6 +69,8 @@
   original/large/medium/small image downloads
 - [x] Edit page: Firefox-compatible drag-and-drop uploads + persisted file reorder within a stage
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
+- [x] Gallery and detail hearts with browser-local undo, plus a remembered Popular
+  sort that starts with the most liked works
 - [x] Focal-point reticle editor on uploaded images (Phase 2)
 - [x] Mobile layouts (Phase 2)
 - [x] Interaction polish: covers fade in once painted, gallery tiles rise in as they
@@ -213,7 +217,7 @@
     (lifecycle tiles share it; their text label shows image dimensions instead of the
     format); rating chip replaced by tile border color (mature = yellow, adult = red,
     general = neutral) with capitalized rating text in the filter popover and detail
-    page. Phone-size viewports hide categories and captions but keep the privacy badge.
+    page. Phone-size viewports hide categories and captions but keep hearts and privacy badges.
   - Original-download gate: `app_settings.allow_public_original_download` (Settings → Visibility
     toggle, default on); when off, `/files/{id}/raw` and lossless `format=png` derivatives
     require write access — visitors get lossy (jpeg/webp) derivatives only, the viewer hides

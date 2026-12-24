@@ -196,6 +196,11 @@ export const api = {
   filesExportUrl: (commissionId?: number) =>
     `${BASE}/exports/files.zip${commissionId ? `?commission_id=${commissionId}` : ""}`,
   getCommission: (id: number) => request<CommissionDetail>(`/commissions/${id}`),
+  setLike: (id: number, token: string, liked: boolean) =>
+    request<{ like_count: number }>(`/commissions/${id}/like`, {
+      method: "PUT",
+      body: JSON.stringify({ token, liked }),
+    }),
   createCommission: (body: CommissionCreate) =>
     request<CommissionDetail>("/commissions", { method: "POST", body: JSON.stringify(body) }),
   updateCommission: (id: number, body: CommissionUpdate) =>

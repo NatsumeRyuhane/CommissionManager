@@ -11,6 +11,7 @@ import type { Character, CommissionDetail } from "../api/types";
 import { Chip } from "../components/Chip";
 import { CopyJsonButton } from "../components/CopyJsonButton";
 import { LifecycleStagesList } from "../components/LifecycleStagesList";
+import { LikeButton } from "../components/LikeButton";
 import { Skeleton } from "../components/Skeleton";
 import { Crumb, TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
@@ -139,6 +140,15 @@ export function DetailPage() {
                 {data.tags.map((t) => (
                   <Chip key={t} kind="tag">{t}</Chip>
                 ))}
+                {data.can_like && (
+                  <LikeButton
+                    key={data.id}
+                    item={data}
+                    onChange={(id, count) => setData((current) =>
+                      current?.id === id ? { ...current, like_count: count } : current
+                    )}
+                  />
+                )}
               </div>
               {/* the muted color keeps the placeholder distinguishable from a
                   commission literally titled "Untitled Commission" */}

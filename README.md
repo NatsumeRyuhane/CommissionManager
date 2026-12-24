@@ -2,7 +2,12 @@
 
 Single-owner commission-art management app — metadata, multi-dimensional filtering,
 lifecycle stages, a FurAffinity-style gallery, and a REST API for agent automation.
-Public read; admin login for editing; scoped API keys for machine/agent access.
+Visitors can browse and like public works. Admins sign in to edit, and agents use scoped API keys.
+
+Select **Popular** to see the most liked commissions first. Tap a heart in the
+gallery or on a commission to like it, then tap again to undo. Each like uses a
+separate random token saved in that browser. Clearing site data leaves existing
+likes in the total and removes the ability to undo them. Counts are just for fun.
 
 ## Layout
 

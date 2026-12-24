@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { CommissionListItem } from "../api/types";
 import { Chip } from "./Chip";
 import { Cover } from "./Cover";
+import { LikeButton } from "./LikeButton";
 
 /** Columns that fit the current viewport, capped at `max`. */
 function useViewportColumns(max: number) {
@@ -80,11 +81,13 @@ function useRevealOnView(gridRef: RefObject<HTMLDivElement>) {
  *  `refreshing` dims the current items while a replacement result set loads. */
 export function FaGallery({
   items,
+  onLikeChange,
   columns: maxColumns = 4,
   skeletonCount = 0,
   refreshing = false,
 }: {
   items: CommissionListItem[];
+  onLikeChange?: (id: number, count: number) => void;
   columns?: number;
   skeletonCount?: number;
   refreshing?: boolean;
@@ -132,46 +135,50 @@ export function FaGallery({
               it.rating === "mature" || it.rating === "adult" ? ` rating-${it.rating}` : "";
             const isPrivate = it.effective_visibility === "private";
             return (
-              <Link
-                to={`/commissions/${it.id}`}
-                className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`}
-                key={it.id}
-                title={isPrivate ? "Not publicly visible" : undefined}
-              >
-                <Cover
-                  cover={it.cover}
-                  ratio={it.cover ? undefined : 1}
-                  rounded={false}
-                  size="thumb"
-                  sizes="(max-width: 859px) 50vw, (max-width: 1179px) 33vw, 25vw"
-                />
-                {(it.categories[0] || isPrivate) && (
-                  <div className="label-row">
-                    {it.categories[0] && <Chip kind="cat">{it.categories[0]}</Chip>}
-                    {isPrivate && (
-                      <span className="chip private-badge">
-                        <EyeOff size={13} aria-hidden="true" />
-                        Private
-                      </span>
-                    )}
-                  </div>
-                )}
-                {(it.title || dims || it.formats.length > 0) && (
-                  <div className="caption">
-                    <div className="caption-text">
-                      {it.title && <div style={{ fontWeight: 500 }}>{it.title}</div>}
-                      {dims && (
-                        <div className="mono" style={{ opacity: 0.85, fontSize: 10 }}>
-                          {dims}
-                        </div>
+              <div className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`} key={it.id}>
+                <Link
+                  to={`/commissions/${it.id}`}
+                  aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}`}
+                  title={isPrivate ? "Not publicly visible" : undefined}
+                >
+                  <Cover
+                    cover={it.cover}
+                    ratio={it.cover ? undefined : 1}
+                    rounded={false}
+                    size="thumb"
+                    sizes="(max-width: 859px) 50vw, (max-width: 1179px) 33vw, 25vw"
+                  />
+                  {(it.categories[0] || isPrivate) && (
+                    <div className="label-row">
+                      {it.categories[0] && <Chip kind="cat">{it.categories[0]}</Chip>}
+                      {isPrivate && (
+                        <span className="chip private-badge">
+                          <EyeOff size={13} aria-hidden="true" />
+                          Private
+                        </span>
                       )}
                     </div>
-                    {it.formats.length > 0 && (
-                      <span className="format-badge">{it.formats.join(",")}</span>
-                    )}
-                  </div>
+                  )}
+                  {(it.title || dims || it.formats.length > 0) && (
+                    <div className="caption">
+                      <div className="caption-text">
+                        {it.title && <div style={{ fontWeight: 500 }}>{it.title}</div>}
+                        {dims && (
+                          <div className="mono" style={{ opacity: 0.85, fontSize: 10 }}>
+                            {dims}
+                          </div>
+                        )}
+                      </div>
+                      {it.formats.length > 0 && (
+                        <span className="format-badge">{it.formats.join(",")}</span>
+                      )}
+                    </div>
+                  )}
+                </Link>
+                {it.can_like && onLikeChange && (
+                  <LikeButton item={it} onChange={onLikeChange} />
                 )}
-              </Link>
+              </div>
             );
           })}
           {col.skeletons.map((ratio, j) => (

@@ -32,6 +32,8 @@ export interface Cover {
 
 export interface CommissionListItem {
   id: number;
+  like_count: number;
+  can_like: boolean;
   /** Null means untitled; surfaces hide it instead of showing a placeholder. */
   title: string | null;
   rating: Rating | null;
@@ -122,7 +124,7 @@ export interface ListParams {
   characters?: string[];
   artists?: string[];
   formats?: string[];
-  sort?: "random" | "date" | "title";
+  sort?: "random" | "popular" | "date" | "title";
   seed?: number;
   order?: "asc" | "desc";
   limit?: number;
