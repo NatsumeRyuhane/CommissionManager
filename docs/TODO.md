@@ -217,7 +217,7 @@
     (lifecycle tiles share it; their text label shows image dimensions instead of the
     format); rating chip replaced by tile border color (mature = yellow, adult = red,
     general = neutral) with capitalized rating text in the filter popover and detail
-    page; phone-size viewports render covers with no overlays at all
+    page. Phone-size viewports hide categories and captions but keep hearts and privacy badges.
   - Original-download gate: `app_settings.allow_public_original_download` (Settings → Visibility
     toggle, default on); when off, `/files/{id}/raw` and lossless `format=png` derivatives
     require write access — visitors get lossy (jpeg/webp) derivatives only, the viewer hides
@@ -226,7 +226,7 @@
 - [x] Public gallery gating + SFW mode
   - Visitors only see commissions with ≥1 effectively-public file (no files, or only
     private/detached ones → hidden from list and 404 on detail/images); admins see all,
-    with a semi-transparent white wash on effectively-private tiles as a hint
+    with a dark translucent overlay and an eye-off Private badge on effectively-private tiles
   - Coverless tiles render a square no-image placeholder
   - **Breaking:** `commission_metadata.completed_at` dropped (with its visibility field
     plumbing) — the topmost stage is the most recent update, so the "date" sort,

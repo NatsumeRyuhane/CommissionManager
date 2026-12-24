@@ -551,11 +551,6 @@ a.chip:hover,
   box-shadow: var(--shadow-1);
 }
 .fa-tile:has(.like-button) .label-row { right: 84px; }
-.fa-tile .label-row .chip {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* a quick press-in so taps register before the route changes */
 .fa-tile:active {
   transform: translateY(0) scale(0.99);
@@ -570,13 +565,13 @@ a.chip:hover,
 .fa-tile.rating-adult:hover {
   border: 2px solid var(--rating-adult);
 }
-/* admin-only hint: effectively-private works get a white wash over the
-   image (captions stay readable above it) */
+/* Dim private covers while keeping the badge and caption at full contrast. */
+.fa-tile.is-private .imgph { color: var(--ink); }
 .fa-tile.is-private .imgph::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: rgba(250, 249, 246, 0.55);
+  background: rgba(0, 0, 0, 0.36);
 }
 .fa-tile .imgph img {
   transition: opacity 260ms ease-out, transform 300ms ease;
@@ -587,12 +582,25 @@ a.chip:hover,
 }
 .fa-tile .label-row {
   position: absolute;
+  z-index: 1;
   top: 6px;
   left: 6px;
   right: 6px;
   display: flex;
   gap: 4px;
-  flex-wrap: wrap;
+}
+.fa-tile .cat {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fa-tile .private-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32);
 }
 .fa-tile .caption {
   position: absolute;
@@ -2883,9 +2891,10 @@ a.chip:focus-visible,
     padding: 10px var(--gutter);
   }
   .fa-col { gap: 8px; }
-  /* Keep the heart available on touch screens, hide secondary metadata. */
-  .fa-tile .label-row,
+  /* Keep hearts and privacy badges visible on phones. */
+  .fa-tile .chip.cat,
   .fa-tile .caption { display: none; }
+  .fa-tile .private-badge { padding: 1px 6px; font-size: 11px; }
 
   .detail-layout { gap: 10px; padding-top: 10px; }
   .detail-main { gap: 10px; }

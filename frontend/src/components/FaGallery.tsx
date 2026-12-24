@@ -1,3 +1,4 @@
+import { EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 
@@ -132,15 +133,13 @@ export function FaGallery({
             // mature/adult tint the tile border instead of wearing a chip
             const ratingClass =
               it.rating === "mature" || it.rating === "adult" ? ` rating-${it.rating}` : "";
-            // visitors never receive private items, so the wash only ever
-            // shows for a signed-in admin as a "not publicly visible" hint
-            const privateClass = it.effective_visibility === "private" ? " is-private" : "";
+            const isPrivate = it.effective_visibility === "private";
             return (
-              <div className={`fa-tile${ratingClass}${privateClass}`} key={it.id}>
+              <div className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`} key={it.id}>
                 <Link
                   to={`/commissions/${it.id}`}
-                  aria-label={it.title || `Commission #${it.id}`}
-                  title={privateClass ? "Not publicly visible" : undefined}
+                  aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}`}
+                  title={isPrivate ? "Not publicly visible" : undefined}
                 >
                   <Cover
                     cover={it.cover}
@@ -149,9 +148,15 @@ export function FaGallery({
                     size="thumb"
                     sizes="(max-width: 859px) 50vw, (max-width: 1179px) 33vw, 25vw"
                   />
-                  {it.categories[0] && (
+                  {(it.categories[0] || isPrivate) && (
                     <div className="label-row">
-                      <Chip kind="cat">{it.categories[0]}</Chip>
+                      {it.categories[0] && <Chip kind="cat">{it.categories[0]}</Chip>}
+                      {isPrivate && (
+                        <span className="chip private-badge">
+                          <EyeOff size={13} aria-hidden="true" />
+                          Private
+                        </span>
+                      )}
                     </div>
                   )}
                   {(it.title || dims || it.formats.length > 0) && (
