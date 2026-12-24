@@ -53,6 +53,7 @@
 - [x] Config: all settings required from env / `.env` (no in-code defaults); `.env.example` committed
 - [x] Gallery starts on Random. Keep the shuffle across navigation and 24-item pages,
   reshuffle on demand or reload, and remember explicit date/title choices.
+  Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
 
 ### Frontend

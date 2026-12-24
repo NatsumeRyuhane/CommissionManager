@@ -423,8 +423,8 @@ export function GalleryPage() {
                 title={label}
                 onClick={() => selectSort(mode)}
               >
-                {mode === "random" && <Shuffle size={13} aria-hidden="true" />}
                 {capitalize(mode)}
+                {active && mode === "random" && <Shuffle size={13} aria-hidden="true" />}
                 {active && mode !== "random" && (
                   order === "asc"
                     ? <ArrowUp size={13} aria-label="Ascending" />
