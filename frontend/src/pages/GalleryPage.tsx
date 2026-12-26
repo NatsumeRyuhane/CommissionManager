@@ -44,7 +44,16 @@ function readSeed() {
   } catch {
     /* storage unavailable */
   }
-  return memorySeed ?? newSeed();
+  return undefined;
+}
+
+function saveSeed(seed: number) {
+  memorySeed = seed;
+  try {
+    window.localStorage.setItem(SEED_KEY, String(seed));
+  } catch {
+    /* Keep the in-memory shuffle across navigation if storage is blocked. */
+  }
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -150,7 +159,7 @@ export function GalleryPage() {
   const [ratings, setRatings] = useState<string[]>(() => stored.selectedRatings ?? ["general"]);
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
   const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
-  const [seed, setSeed] = useState(readSeed);
+  const [seed, setSeed] = useState(() => readSeed() ?? memorySeed ?? newSeed());
   const [order, setOrder] = useState<"asc" | "desc">(() =>
     stored.order === "asc" ? "asc" : "desc",
   );
@@ -169,7 +178,9 @@ export function GalleryPage() {
 
   function selectSort(next: Sort) {
     if (next === "random") {
-      setSeed(newSeed(seed));
+      const nextSeed = newSeed(seed);
+      saveSeed(nextSeed);
+      setSeed(nextSeed);
     } else {
       setOrder(nextOrder(next));
     }
@@ -197,12 +208,8 @@ export function GalleryPage() {
   }, []);
 
   useEffect(() => {
-    memorySeed = seed;
-    try {
-      window.localStorage.setItem(SEED_KEY, String(seed));
-    } catch {
-      /* Keep the in-memory shuffle across navigation if storage is blocked. */
-    }
+    // Another tab may have shuffled between render and this first visit.
+    if (readSeed() === undefined) saveSeed(seed);
   }, [seed]);
 
   // persist the active filter set so it survives reloads and revisits

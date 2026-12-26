@@ -54,6 +54,7 @@
 - [x] Gallery starts on Random. Each browser keeps its shuffle across navigation,
   reloads, filters, and 24-item pages. Selecting Random always reshuffles,
   including when switching from another sort or using the gallery menu.
+  Opening a tab leaves an existing saved shuffle untouched.
   Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
 - [x] Revalidate the gallery HTML on reload so new builds replace stale menus.
