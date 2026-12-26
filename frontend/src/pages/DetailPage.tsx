@@ -4,7 +4,7 @@ import { Download, Globe, Lock, Pencil, Trash2 } from "lucide-react";
 // (admin/write-scope only) — they're not used for the commission-level chip
 // any longer; that chip was redundant because the detail view itself is the
 // "public" view of the commission.
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { Character, CommissionDetail } from "../api/types";
@@ -26,6 +26,7 @@ import { useAuth } from "../hooks/useAuth";
 export function DetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { me, loading: authLoading, canWrite } = useAuth();
   const [data, setData] = useState<CommissionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export function DetailPage() {
   // briefly render the detail view and then jump (use `replace` so the back
   // button skips the detail route entirely).
   if (!authLoading && me?.kind === "admin" && id) {
-    return <Navigate to={`/commissions/${id}/edit`} replace />;
+    return <Navigate to={{ pathname: `/commissions/${id}/edit`, hash }} replace />;
   }
 
   if (error) return <div className="app"><TopBar /><div style={{ padding: 24 }} className="error-text">{error}</div></div>;

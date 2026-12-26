@@ -1,9 +1,10 @@
 import { ExternalLink, Image as ImageIcon, Link2, Pencil, User } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+import { useCopyLink } from "../hooks/useCopyLink";
 import { ContextMenu, useContextMenu, type MenuAction } from "./ContextMenu";
 
 type CardProps = {
@@ -20,25 +21,10 @@ export function CardLink(props: CardProps) {
   const { canWrite } = useAuth();
   const navigate = useNavigate();
   const menu = useContextMenu();
-  const [copied, setCopied] = useState(false);
   const commission = "commissionId" in props;
   const path = commission ? `/commissions/${props.commissionId}` : `/characters/${props.characterId}`;
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  async function copyLink() {
-    const url = new URL(path, window.location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      window.prompt("Copy link", url);
-    }
-  }
+  const { copyLink, notice } = useCopyLink(path);
 
   return (
     <>
@@ -69,10 +55,7 @@ export function CardLink(props: CardProps) {
         />,
         document.body,
       )}
-      {copied && createPortal(
-        <div className="link-copy-notice" role="status">Link copied</div>,
-        document.body,
-      )}
+      {notice}
     </>
   );
 }

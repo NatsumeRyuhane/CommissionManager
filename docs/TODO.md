@@ -79,6 +79,8 @@
   edges. Reduced-motion preferences skip the animation.
 - [x] Character cards link directly to pinned references from their context
   menus. Pinned and curated artwork use the gallery's new-tab and link actions.
+- [x] Stage thumbnails open or copy a link to a specific image in the viewer.
+  Links respect existing visibility rules. Editors can also set the cover.
 - [x] Gallery and detail hearts with browser-local undo, plus a remembered Popular
   sort that starts with the most liked works
 - [x] Focal-point reticle editor on uploaded images (Phase 2)

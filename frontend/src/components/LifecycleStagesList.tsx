@@ -1,8 +1,12 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Star, Trash2, Upload, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { ExternalLink, Image as ImageIcon, Link2, Star, Trash2, Upload, X } from "lucide-react";
 
 import type { CommissionFile, CommissionNode, Visibility } from "../api/types";
+import { useCopyLink } from "../hooks/useCopyLink";
 import { Chip } from "./Chip";
+import { ContextMenu, useContextMenu } from "./ContextMenu";
 import { Cover } from "./Cover";
 import { ImageViewerModal } from "./ImageViewerModal";
 import { StageReorder } from "./StageReorder";
@@ -132,7 +136,16 @@ export function LifecycleStagesList({
   fileVisibilityOverrides,
   renderStageActions,
 }: LifecycleStagesListProps) {
-  const [viewer, setViewer] = useState<{ nodeId: number; fileId: number } | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Resolve shared links only against files visible to the current viewer.
+  const activeFileId = Number(/^#image-(\d+)$/.exec(location.hash)?.[1]);
+  function showImage(fileId?: number) {
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: fileId ? `#image-${fileId}` : "" },
+      { replace: true, preventScrollReset: true },
+    );
+  }
   const filesById = useMemo(() => {
     const out = new Map<number, CommissionFile>();
     for (const node of nodes) {
@@ -141,7 +154,7 @@ export function LifecycleStagesList({
     return out;
   }, [nodes]);
   const regularIds = nodes.filter((node) => !node.is_detached).map((node) => node.id);
-  const viewerNode = viewer ? nodes.find((node) => node.id === viewer.nodeId) : null;
+  const viewerNode = nodes.find((node) => node.files.some((file) => file.id === activeFileId && file.is_image));
   const viewerImages = viewerNode?.files.filter((file) => file.is_image) ?? [];
 
   return (
@@ -170,18 +183,18 @@ export function LifecycleStagesList({
             onFileVisibilityChange={onFileVisibilityChange}
             nodeVisibilityOverrides={nodeVisibilityOverrides}
             fileVisibilityOverrides={fileVisibilityOverrides}
-            onOpenImage={(fileId) => setViewer({ nodeId: node.id, fileId })}
+            onOpenImage={showImage}
             stageActions={renderStageActions?.(node, index)}
           />
         ))}
       </div>
-      {viewer && viewerNode && viewerImages.length > 0 && (
+      {viewerNode && (
         <ImageViewerModal
           nodeName={viewerNode.name}
           images={viewerImages}
-          activeFileId={viewer.fileId}
-          onSelect={(fileId) => setViewer({ nodeId: viewer.nodeId, fileId })}
-          onClose={() => setViewer(null)}
+          activeFileId={activeFileId}
+          onSelect={showImage}
+          onClose={() => showImage()}
         />
       )}
     </>
@@ -599,6 +612,10 @@ function LifecycleFileTile({
   onOpenImage: (fileId: number) => void;
 }) {
   const editable = Boolean(onSetCover || onDeleteFile || onFileVisibilityChange);
+  const menu = useContextMenu();
+  const { id } = useParams();
+  const imageLink = `/commissions/${id}#image-${file.id}`;
+  const { copyLink, notice } = useCopyLink(imageLink);
   const [reorderTarget, setReorderTarget] = useState(false);
   const draggable = Boolean(!busy && (onMoveFile || onReorderFile));
   return (
@@ -639,6 +656,7 @@ function LifecycleFileTile({
           <button
             type="button"
             className="lifecycle-file-open"
+            {...menu.trigger}
             onClick={() => onOpenImage(file.id)}
             title="Open image viewer"
             aria-label={`Open ${file.label || file.format} in image viewer`}
@@ -669,6 +687,23 @@ function LifecycleFileTile({
         {file.label ||
           (file.width && file.height ? `${file.width}×${file.height}` : file.format)}
       </div>
+      {menu.position && createPortal(
+        <ContextMenu
+          position={menu.position}
+          title={file.label || `${file.format.toUpperCase()} image`}
+          actions={[
+            { label: "Open image viewer", icon: ImageIcon, select: () => onOpenImage(file.id) },
+            { label: "Open in new tab", icon: ExternalLink, select: () => window.open(imageLink, "_blank", "noopener") },
+            { label: "Copy image link", icon: Link2, select: copyLink },
+          ]}
+          secondary={onSetCover && !busy && !isCover ? [
+            { label: "Set as cover", icon: Star, select: () => onSetCover(file) },
+          ] : []}
+          onClose={menu.close}
+        />,
+        document.body,
+      )}
+      {notice}
       {editable && (
         <div className="lifecycle-file-actions">
           {onFileVisibilityChange && file.effective_visibility && (
