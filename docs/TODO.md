@@ -51,8 +51,9 @@
   (against a Postgres service container) and frontend `pnpm build` (typecheck + bundle) run in
   parallel
 - [x] Config: all settings required from env / `.env` (no in-code defaults); `.env.example` committed
-- [x] Gallery starts on Random. Keep the shuffle across navigation and 24-item pages,
-  reshuffle on demand or reload, and remember explicit date/title choices.
+- [x] Gallery starts on Random. Each browser keeps its shuffle across navigation,
+  reloads, filters, and 24-item pages. Selecting Random always reshuffles,
+  including when switching from another sort or using the gallery menu.
   Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
 - [x] Revalidate the gallery HTML on reload so new builds replace stale menus.

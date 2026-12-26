@@ -28,9 +28,24 @@ const PAGE_SIZE = 24;
 type Sort = NonNullable<ListParams["sort"]>;
 type Page = { query: ListParams; offset: number };
 
-// Keep the shuffle when returning from a detail page, but start fresh on reload.
-const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-let gallerySeed = newSeed();
+// Keep this separate from filter writes so a stale tab can't undo a reshuffle.
+const SEED_KEY = "cmgr:gallery-random-seed";
+let memorySeed: number | undefined;
+
+function newSeed(previous?: number) {
+  const next = crypto.getRandomValues(new Uint32Array(1))[0];
+  return next === previous ? (next + 1) >>> 0 : next;
+}
+
+function readSeed() {
+  try {
+    const raw = window.localStorage.getItem(SEED_KEY);
+    if (raw !== null && /^\d{1,10}$/.test(raw) && Number(raw) <= 0xffffffff) return Number(raw);
+  } catch {
+    /* storage unavailable */
+  }
+  return memorySeed ?? newSeed();
+}
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -135,7 +150,7 @@ export function GalleryPage() {
   const [ratings, setRatings] = useState<string[]>(() => stored.selectedRatings ?? ["general"]);
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
   const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
-  const [seed, setSeed] = useState(gallerySeed);
+  const [seed, setSeed] = useState(readSeed);
   const [order, setOrder] = useState<"asc" | "desc">(() =>
     stored.order === "asc" ? "asc" : "desc",
   );
@@ -154,8 +169,7 @@ export function GalleryPage() {
 
   function selectSort(next: Sort) {
     if (next === "random") {
-      gallerySeed = newSeed();
-      setSeed(gallerySeed);
+      setSeed(newSeed(seed));
     } else {
       setOrder(nextOrder(next));
     }
@@ -181,6 +195,15 @@ export function GalleryPage() {
       .then((rows) => setAllArtists(rows.map((row) => row.name).sort()))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    memorySeed = seed;
+    try {
+      window.localStorage.setItem(SEED_KEY, String(seed));
+    } catch {
+      /* Keep the in-memory shuffle across navigation if storage is blocked. */
+    }
+  }, [seed]);
 
   // persist the active filter set so it survives reloads and revisits
   useEffect(() => {
@@ -316,7 +339,7 @@ export function GalleryPage() {
     }
     actions.push(
       { label: "Search & filter", icon: Search, select: () => setFilterOpen(true) },
-      { label: "Shuffle", icon: Shuffle, select: () => selectSort("random") },
+      { label: "Random", icon: Shuffle, select: () => selectSort("random") },
     );
     if (activeCount || !ratings.length) {
       actions.push({ label: "Reset filters", icon: RotateCcw, select: resetFilters });
