@@ -373,6 +373,7 @@ export function GalleryPage() {
   return (
     <div
       className="app"
+      tabIndex={-1}
       onContextMenu={(event) => {
         if (
           event.target === event.currentTarget ||

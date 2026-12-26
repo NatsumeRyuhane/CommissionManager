@@ -75,7 +75,7 @@
 - [x] Gallery tiles open in a new tab by default. Right-click a tile or press
   Shift+F10 to open or edit it in the current tab, copy its link, or filter
   by artist or character. Right-click empty space for gallery actions.
-  Shift-right-click keeps the browser menu.
+  Escape returns focus to the tile or gallery. Shift-right-click keeps the browser menu.
 - [x] Context menus fade and scale from the pointer, including near viewport
   edges. Reduced-motion preferences skip the animation.
 - [x] Character cards link directly to pinned references from their context
