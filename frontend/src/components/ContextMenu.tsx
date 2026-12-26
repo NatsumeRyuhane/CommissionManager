@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 
-export interface MenuPosition {
+interface MenuPosition {
   x: number;
   y: number;
   trigger: HTMLElement;
@@ -13,11 +13,34 @@ export interface MenuAction {
   select: () => void;
 }
 
-export function GalleryContextMenu({ position, title, actions, filters, onClose }: {
+/** Bind to the actual link or button so dismissing with Escape restores focus. */
+export function useContextMenu() {
+  const [position, setPosition] = useState<MenuPosition | null>(null);
+  const close = useCallback(() => setPosition(null), []);
+  const trigger = {
+    "aria-haspopup": "menu" as const,
+    "aria-keyshortcuts": "Shift+F10",
+    onContextMenu(event: MouseEvent<HTMLElement>) {
+      const native = event.nativeEvent;
+      if (event.shiftKey || ("pointerType" in native && native.pointerType === "touch")) return;
+      event.preventDefault();
+      setPosition({ trigger: event.currentTarget, x: event.clientX, y: event.clientY });
+    },
+    onKeyDown(event: KeyboardEvent<HTMLElement>) {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      event.preventDefault();
+      const rect = event.currentTarget.getBoundingClientRect();
+      setPosition({ trigger: event.currentTarget, x: rect.left + 12, y: Math.max(0, rect.top) + 12 });
+    },
+  };
+  return { position, close, trigger };
+}
+
+export function ContextMenu({ position, title, actions, secondary = [], onClose }: {
   position: MenuPosition;
   title: string;
   actions: MenuAction[];
-  filters: MenuAction[];
+  secondary?: MenuAction[];
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,12 +66,18 @@ export function GalleryContextMenu({ position, title, actions, filters, onClose 
     }
     document.addEventListener("pointerdown", dismissOutside, true);
     document.addEventListener("focusin", dismissOutside);
+    // Character shelves can scroll horizontally without moving the window.
+    function onContainerScroll(event: Event) {
+      if (event.target instanceof Element && event.target.contains(position.trigger)) onClose();
+    }
+    document.addEventListener("scroll", onContainerScroll, true);
     window.addEventListener("scroll", onScroll);
     window.addEventListener("resize", onClose);
     window.addEventListener("blur", onClose);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside, true);
       document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("scroll", onContainerScroll, true);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onClose);
       window.removeEventListener("blur", onClose);
@@ -99,13 +128,13 @@ export function GalleryContextMenu({ position, title, actions, filters, onClose 
   }
 
   return (
-    <div ref={ref} className="gallery-menu" role="menu" aria-label={title} onKeyDown={onKeyDown}>
-      <div className="gallery-menu-title" aria-hidden="true" title={title}>{title}</div>
+    <div ref={ref} className="context-menu" role="menu" aria-label={title} onKeyDown={onKeyDown}>
+      <div className="context-menu-title" aria-hidden="true" title={title}>{title}</div>
       {actions.map(renderAction)}
-      {filters.length > 0 && (
+      {secondary.length > 0 && (
         <>
           <div role="separator" />
-          {filters.map(renderAction)}
+          {secondary.map(renderAction)}
         </>
       )}
     </div>

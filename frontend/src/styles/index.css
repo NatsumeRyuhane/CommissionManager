@@ -727,7 +727,7 @@ a.chip:hover,
 }
 
 /* The context menu lives outside the animated, clipped gallery tiles. */
-.gallery-menu {
+.context-menu {
   position: fixed;
   inset: 0 auto auto 0;
   transition-property: none;
@@ -743,7 +743,7 @@ a.chip:hover,
   box-shadow: var(--shadow-2);
   font-size: 13px;
 }
-.gallery-menu-title {
+.context-menu-title {
   padding: 5px 9px;
   color: var(--ink-2);
   font-size: 12px;
@@ -752,11 +752,11 @@ a.chip:hover,
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.gallery-menu [role="separator"] {
+.context-menu [role="separator"] {
   margin: 4px 6px;
   border-top: 1px solid var(--rule);
 }
-.gallery-menu button {
+.context-menu button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -771,10 +771,10 @@ a.chip:hover,
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.gallery-menu button svg { flex: none; color: var(--ink-2); }
-.gallery-menu button:hover { background: var(--paper-2); }
-.gallery-menu button:is(:hover, :focus-visible) svg { color: var(--accent); }
-.gallery-menu button:focus-visible {
+.context-menu button svg { flex: none; color: var(--ink-2); }
+.context-menu button:hover { background: var(--paper-2); }
+.context-menu button:is(:hover, :focus-visible) svg { color: var(--accent); }
+.context-menu button:focus-visible {
   background: var(--cat-bg);
   outline: 1px solid var(--accent);
 }
@@ -783,15 +783,15 @@ a.chip:hover,
   to { transform: scale(1); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .gallery-menu {
+  .context-menu {
     animation: overlay-fade 110ms ease-out,
                context-menu-open 160ms cubic-bezier(0.2, 0.85, 0.3, 1.12);
   }
-  .gallery-menu button { transition: background-color 100ms ease-out; }
-  .gallery-menu button svg { transition: color 100ms ease-out, transform 140ms var(--ease-out); }
-  .gallery-menu button:is(:hover, :focus-visible) svg { transform: translateX(1px); }
+  .context-menu button { transition: background-color 100ms ease-out; }
+  .context-menu button svg { transition: color 100ms ease-out, transform 140ms var(--ease-out); }
+  .context-menu button:is(:hover, :focus-visible) svg { transform: translateX(1px); }
 }
-.gallery-copy-notice {
+.link-copy-notice {
   position: fixed;
   bottom: 24px;
   left: 50%;

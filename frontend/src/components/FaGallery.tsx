@@ -1,8 +1,9 @@
 import { EyeOff } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import type { CommissionListItem } from "../api/types";
+import { CardLink } from "./CardLink";
+import type { MenuAction } from "./ContextMenu";
 import { Chip } from "./Chip";
 import { Cover } from "./Cover";
 import { LikeButton } from "./LikeButton";
@@ -81,17 +82,14 @@ function useRevealOnView(gridRef: RefObject<HTMLDivElement>) {
  *  `refreshing` dims the current items while a replacement result set loads. */
 export function FaGallery({
   items,
-  onItemMenu,
+  itemFilters,
   onLikeChange,
   columns: maxColumns = 4,
   skeletonCount = 0,
   refreshing = false,
 }: {
   items: CommissionListItem[];
-  onItemMenu?: (
-    event: MouseEvent<HTMLAnchorElement> | KeyboardEvent<HTMLAnchorElement>,
-    item: CommissionListItem,
-  ) => void;
+  itemFilters?: (item: CommissionListItem) => MenuAction[];
   onLikeChange?: (id: number, count: number) => void;
   columns?: number;
   skeletonCount?: number;
@@ -141,18 +139,10 @@ export function FaGallery({
             const isPrivate = it.effective_visibility === "private";
             return (
               <div className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`} key={it.id}>
-                <Link
-                  to={`/commissions/${it.id}`}
-                  target="_blank"
-                  rel="noopener"
-                  aria-haspopup={onItemMenu ? "menu" : undefined}
-                  aria-keyshortcuts={onItemMenu ? "Shift+F10" : undefined}
-                  onContextMenu={(event) => onItemMenu?.(event, it)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-                      onItemMenu?.(event, it);
-                    }
-                  }}
+                <CardLink
+                  commissionId={it.id}
+                  menuTitle={it.title || `Commission #${it.id}`}
+                  secondary={() => itemFilters?.(it) ?? []}
                   aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}, opens in a new tab`}
                   title={isPrivate ? "Not publicly visible" : undefined}
                 >
@@ -189,7 +179,7 @@ export function FaGallery({
                       )}
                     </div>
                   )}
-                </Link>
+                </CardLink>
                 {it.can_like && onLikeChange && (
                   <LikeButton item={it} onChange={onLikeChange} />
                 )}
