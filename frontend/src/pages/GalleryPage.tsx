@@ -5,7 +5,9 @@ import {
   ChevronDown,
   ImageOff,
   Loader2,
+  Palette,
   Plus,
+  RotateCcw,
   Search,
   SearchX,
   Shuffle,
@@ -16,6 +18,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { CommissionListItem, CommissionStatus, ListParams, Rating, SiteSettings } from "../api/types";
 import { FaGallery } from "../components/FaGallery";
+import { ContextMenu, useContextMenu, type MenuAction } from "../components/ContextMenu";
 import { GalleryFilterMenu, NONE_SENTINEL } from "../components/GalleryFilterMenu";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
@@ -25,9 +28,33 @@ const PAGE_SIZE = 24;
 type Sort = NonNullable<ListParams["sort"]>;
 type Page = { query: ListParams; offset: number };
 
-// Keep the shuffle when returning from a detail page, but start fresh on reload.
-const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-let gallerySeed = newSeed();
+// Keep this separate from filter writes so a stale tab can't undo a reshuffle.
+const SEED_KEY = "cmgr:gallery-random-seed";
+let memorySeed: number | undefined;
+
+function newSeed(previous?: number) {
+  const next = crypto.getRandomValues(new Uint32Array(1))[0];
+  return next === previous ? (next + 1) >>> 0 : next;
+}
+
+function readSeed() {
+  try {
+    const raw = window.localStorage.getItem(SEED_KEY);
+    if (raw !== null && /^\d{1,10}$/.test(raw) && Number(raw) <= 0xffffffff) return Number(raw);
+  } catch {
+    /* storage unavailable */
+  }
+  return undefined;
+}
+
+function saveSeed(seed: number) {
+  memorySeed = seed;
+  try {
+    window.localStorage.setItem(SEED_KEY, String(seed));
+  } catch {
+    /* Keep the in-memory shuffle across navigation if storage is blocked. */
+  }
+}
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -132,12 +159,13 @@ export function GalleryPage() {
   const [ratings, setRatings] = useState<string[]>(() => stored.selectedRatings ?? ["general"]);
   const [statuses, setStatuses] = useState<string[]>(() => onlyStrings(stored.statuses));
   const [sort, setSort] = useState<Sort>(stored.sortBy ?? "random");
-  const [seed, setSeed] = useState(gallerySeed);
+  const [seed, setSeed] = useState(() => readSeed() ?? memorySeed ?? newSeed());
   const [order, setOrder] = useState<"asc" | "desc">(() =>
     stored.order === "asc" ? "asc" : "desc",
   );
   const [site, setSite] = useState<SiteSettings | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const menu = useContextMenu();
   const [allCats, setAllCats] = useState<string[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [allChars, setAllChars] = useState<string[]>([]);
@@ -150,8 +178,9 @@ export function GalleryPage() {
 
   function selectSort(next: Sort) {
     if (next === "random") {
-      gallerySeed = newSeed();
-      setSeed(gallerySeed);
+      const nextSeed = newSeed(seed);
+      saveSeed(nextSeed);
+      setSeed(nextSeed);
     } else {
       setOrder(nextOrder(next));
     }
@@ -177,6 +206,11 @@ export function GalleryPage() {
       .then((rows) => setAllArtists(rows.map((row) => row.name).sort()))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    // Another tab may have shuffled between render and this first visit.
+    if (readSeed() === undefined) saveSeed(seed);
+  }, [seed]);
 
   // persist the active filter set so it survives reloads and revisits
   useEffect(() => {
@@ -304,6 +338,33 @@ export function GalleryPage() {
 
   const ratingFilter = filterGroup(RATING_ORDER, ratings, setRatings);
 
+  function renderMenu() {
+    if (!menu.position) return null;
+    const actions: MenuAction[] = [];
+    if (canWrite && !creating) {
+      actions.push({ label: "New commission", icon: Plus, select: () => void createNew() });
+    }
+    actions.push(
+      { label: "Search & filter", icon: Search, select: () => setFilterOpen(true) },
+      { label: "Random", icon: Shuffle, select: () => selectSort("random") },
+    );
+    if (activeCount || !ratings.length) {
+      actions.push({ label: "Reset filters", icon: RotateCcw, select: resetFilters });
+    }
+    return <ContextMenu position={menu.position} title="Gallery" actions={actions} onClose={menu.close} />;
+  }
+
+  function itemFilters(item: CommissionListItem) {
+    const filters: MenuAction[] = [];
+    for (const name of item.artists) {
+      filters.push({ label: `Filter by artist · ${name}`, icon: Palette, select: () => setArtists([name]) });
+    }
+    for (const name of item.characters) {
+      filters.push({ label: `Filter by character · ${name}`, icon: Users, select: () => setChars([name]) });
+    }
+    return filters;
+  }
+
   // creates immediately from the site's stage template and lands on the edit page
   async function createNew() {
     setCreating(true);
@@ -425,58 +486,79 @@ export function GalleryPage() {
         </Link>
       </TopBar>
 
-      {/* First load (or a filter change that emptied the grid): fill a screen
-          with placeholders instead of a bare spinner. */}
-      {loading && items.length === 0 && !error && (
-        <FaGallery items={[]} columns={4} skeletonCount={PAGE_SIZE} />
-      )}
-      {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
-      {!loading && !error && items.length === 0 && (
-        <div className="empty-state">
-          {!ratings.length ? (
-            <>
-              <SearchX />
-              <p>Select a rating to see commissions.</p>
-              <button className="btn sm" onClick={() => setRatings(["general"])}>
-                Show General
-              </button>
-            </>
-          ) : activeCount > 0 ? (
-            <>
-              <SearchX />
-              <p>Nothing matches these filters.</p>
-              <button className="btn sm" onClick={resetFilters}>
-                Reset filters
-              </button>
-            </>
-          ) : (
-            <>
-              <ImageOff />
-              <p>
-                No commissions yet.
-                {canWrite && " Click “+ New” to add one."}
-              </p>
-            </>
-          )}
-        </div>
-      )}
-      {items.length > 0 && (
-        <FaGallery
-          items={items}
-          onLikeChange={(id, count) => setItems((current) =>
-            current.map((item) => item.id === id ? { ...item, like_count: count } : item)
-          )}
-          columns={4}
-          // while a "load more" is in flight, tail the grid with placeholders for
-          // the page being fetched (clamped to however many actually remain)
-          skeletonCount={
-            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - offset) : 0
+      <main
+        className="gallery-results"
+        aria-label="Gallery"
+        aria-haspopup="menu"
+        aria-keyshortcuts="Shift+F10"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target === event.currentTarget) menu.trigger.onKeyDown(event);
+        }}
+        onContextMenu={(event) => {
+          if (
+            event.target === event.currentTarget ||
+            (event.target instanceof Element && event.target.matches(".fa-grid, .fa-col, .empty-state"))
+          ) {
+            menu.trigger.onContextMenu(event);
           }
-          refreshing={refreshing}
-        />
-      )}
-      {/* drives auto-load; sized to nothing, positioned at the list's end */}
-      {hasMore && <div ref={sentinelRef} className="fa-sentinel" aria-hidden="true" />}
+        }}
+      >
+        {/* First load (or a filter change that emptied the grid): fill a screen
+            with placeholders instead of a bare spinner. */}
+        {loading && items.length === 0 && !error && (
+          <FaGallery items={[]} columns={4} skeletonCount={PAGE_SIZE} />
+        )}
+        {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
+        {!loading && !error && items.length === 0 && (
+          <div className="empty-state">
+            {!ratings.length ? (
+              <>
+                <SearchX />
+                <p>Select a rating to see commissions.</p>
+                <button className="btn sm" onClick={() => setRatings(["general"])}>
+                  Show General
+                </button>
+              </>
+            ) : activeCount > 0 ? (
+              <>
+                <SearchX />
+                <p>Nothing matches these filters.</p>
+                <button className="btn sm" onClick={resetFilters}>
+                  Reset filters
+                </button>
+              </>
+            ) : (
+              <>
+                <ImageOff />
+                <p>
+                  No commissions yet.
+                  {canWrite && " Click “+ New” to add one."}
+                </p>
+              </>
+            )}
+          </div>
+        )}
+        {items.length > 0 && (
+          <FaGallery
+            items={items}
+            itemFilters={itemFilters}
+            onLikeChange={(id, count) => setItems((current) =>
+              current.map((item) => item.id === id ? { ...item, like_count: count } : item)
+            )}
+            columns={4}
+            // while a "load more" is in flight, tail the grid with placeholders for
+            // the page being fetched (clamped to however many actually remain)
+            skeletonCount={
+              loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - offset) : 0
+            }
+            refreshing={refreshing}
+          />
+        )}
+        {/* drives auto-load; sized to nothing, positioned at the list's end */}
+        {hasMore && <div ref={sentinelRef} className="fa-sentinel" aria-hidden="true" />}
+      </main>
+      {renderMenu()}
     </div>
   );
 }

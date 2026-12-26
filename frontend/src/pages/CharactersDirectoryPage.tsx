@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Pin, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { Character, CharacterPageDirectoryItem } from "../api/types";
+import { CardLink } from "../components/CardLink";
 import { Chip } from "../components/Chip";
 import { Cover } from "../components/Cover";
 import { Crumb, TopBar } from "../components/TopBar";
@@ -68,7 +69,20 @@ export function CharactersDirectoryPage() {
       {pages.length > 0 && (
         <div className="char-directory">
           {pages.map((p) => (
-            <Link key={p.character_id} to={`/characters/${p.character_id}`} className="char-directory-card">
+            <CardLink
+              key={p.character_id}
+              characterId={p.character_id}
+              menuTitle={p.character_name}
+              className="char-directory-card"
+              secondary={() => {
+                const reference = p.main_reference;
+                return reference ? [{
+                  label: "Open main reference in new tab",
+                  icon: Pin,
+                  select: () => window.open(`/commissions/${reference.commission_id}`, "_blank", "noopener"),
+                }] : [];
+              }}
+            >
               <div className="face">
                 <Cover cover={p.main_reference?.cover ?? null} rounded={false} size="thumb" />
               </div>
@@ -79,7 +93,7 @@ export function CharactersDirectoryPage() {
                   <Chip kind="char">{p.set_count} sets</Chip>
                 </div>
               </div>
-            </Link>
+            </CardLink>
           ))}
         </div>
       )}

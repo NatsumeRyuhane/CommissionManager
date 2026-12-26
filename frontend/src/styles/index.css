@@ -488,6 +488,8 @@ a.chip:hover,
 }
 
 /* ---- FurAffinity-style gallery ---- */
+.gallery-results { min-height: calc(100vh - var(--topbar-gap) - var(--topbar-h)); }
+.gallery-results:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .fa-grid {
   display: grid;
   gap: 12px;
@@ -724,6 +726,84 @@ a.chip:hover,
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* The context menu lives outside the animated, clipped gallery tiles. */
+.context-menu {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transition-property: none;
+  z-index: 60;
+  width: min(248px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
+}
+.context-menu-title {
+  padding: 5px 9px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.context-menu [role="separator"] {
+  margin: 4px 6px;
+  border-top: 1px solid var(--rule);
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--r);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.context-menu button svg { flex: none; color: var(--ink-2); }
+.context-menu button:hover { background: var(--paper-2); }
+.context-menu button:is(:hover, :focus-visible) svg { color: var(--accent); }
+.context-menu button:focus-visible {
+  background: var(--cat-bg);
+  outline: 1px solid var(--accent);
+}
+@keyframes context-menu-open {
+  from { transform: scale(0.96); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .context-menu {
+    animation: overlay-fade 110ms ease-out,
+               context-menu-open 160ms cubic-bezier(0.2, 0.85, 0.3, 1.12);
+  }
+  .context-menu button { transition: background-color 100ms ease-out; }
+  .context-menu button svg { transition: color 100ms ease-out, transform 140ms var(--ease-out); }
+  .context-menu button:is(:hover, :focus-visible) svg { transform: translateX(1px); }
+}
+.link-copy-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 210;
+  padding: 7px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--r);
+  pointer-events: none;
 }
 
 /* ---- popover (filter menu) ---- */
@@ -1729,7 +1809,8 @@ p.settings-help { margin: 0 0 12px; }
   position: fixed;
   inset: 0;
   z-index: 200;
-  overflow: hidden;
+  /* Focusing a zoomed image must not scroll the entire viewer and its controls. */
+  overflow: clip;
   background: rgba(12, 11, 9, 0.82);
   animation: overlay-fade 140ms ease-out;
 }
@@ -1750,6 +1831,7 @@ p.settings-help { margin: 0 0 12px; }
   max-height: 100%;
   will-change: transform;
 }
+.image-viewer-canvas:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 .image-viewer-canvas img {
   display: block;
   max-width: calc(100vw - 32px);

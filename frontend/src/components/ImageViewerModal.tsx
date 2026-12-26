@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Link2, Loader2, Maximize, X, ZoomIn, ZoomOut } from "lucide-react";
 
 import { api } from "../api/client";
 import type { CommissionFile, ImagePreset } from "../api/types";
 import { useAuth } from "../hooks/useAuth";
+import { useImageLink } from "../hooks/useCopyLink";
+import { ContextMenu, useContextMenu, type MenuAction } from "./ContextMenu";
 import { DerivedImg, PRESET_EDGES, presetUrl } from "./DerivedImg";
 
 interface ResolutionOption {
@@ -184,6 +186,8 @@ export function ImageViewerModal({
 }) {
   const index = Math.max(0, images.findIndex((file) => file.id === activeFileId));
   const active = images[index];
+  const menu = useContextMenu();
+  const { copyLink, notice } = useImageLink(active.id);
   const { canWrite } = useAuth();
   // conservative until the site settings answer; the server enforces regardless
   const [publicOriginals, setPublicOriginals] = useState(false);
@@ -216,6 +220,14 @@ export function ImageViewerModal({
   }, [canWrite]);
 
   const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    canvasRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, []);
   // live pointers on the stage; two of them = pinch
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchDistance = useRef(0);
@@ -274,6 +286,7 @@ export function ImageViewerModal({
   }, [stagePoint]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     moved.current = false;
     if (pointers.current.size === 2) {
@@ -371,6 +384,38 @@ export function ImageViewerModal({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const sourceLoading = loadedSrc !== displaySrc;
 
+  function renderMenu() {
+    const { position } = menu;
+    if (!position) return null;
+    const zoom = (factor: number) => {
+      const point = position.fromKeyboard ? { x: 0, y: 0 } : stagePoint(position.x, position.y);
+      setTransform((current) => zoomAt(current, point, current.scale * factor));
+    };
+    const actions: MenuAction[] = [];
+    if (transform.scale < MAX_SCALE) {
+      actions.push({ label: "Zoom in", icon: ZoomIn, select: () => zoom(2) });
+    }
+    if (transform.scale > MIN_SCALE) {
+      actions.push(
+        { label: "Zoom out", icon: ZoomOut, select: () => zoom(0.5) },
+        { label: "Fit to window", icon: Maximize, select: () => setTransform(IDENTITY) },
+      );
+    }
+    const secondary: MenuAction[] = [{ label: "Copy image link", icon: Link2, select: copyLink }];
+    if (!saving) {
+      secondary.push({ label: "Save image", icon: Download, select: save });
+    }
+    return (
+      <ContextMenu
+        position={position}
+        title={active.label || `${nodeName} · ${active.format.toUpperCase()}`}
+        actions={actions}
+        secondary={secondary}
+        onClose={menu.close}
+      />
+    );
+  }
+
   return (
     <div
       className="image-viewer-overlay"
@@ -381,6 +426,7 @@ export function ImageViewerModal({
       <div
         ref={stageRef}
         className="image-viewer-stage"
+        onWheel={menu.close}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -390,6 +436,11 @@ export function ImageViewerModal({
       >
         <div
           className="image-viewer-canvas"
+          ref={canvasRef}
+          role="group"
+          aria-label="Image actions"
+          tabIndex={0}
+          {...menu.trigger}
           data-viewer-keep
           style={{
             transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
@@ -407,6 +458,8 @@ export function ImageViewerModal({
         </div>
       </div>
 
+      {renderMenu()}
+      {notice}
       {sourceLoading && (
         <div className="image-viewer-loading" data-viewer-keep role="status">
           <Loader2 size={15} className="spin" />

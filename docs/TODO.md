@@ -51,8 +51,10 @@
   (against a Postgres service container) and frontend `pnpm build` (typecheck + bundle) run in
   parallel
 - [x] Config: all settings required from env / `.env` (no in-code defaults); `.env.example` committed
-- [x] Gallery starts on Random. Keep the shuffle across navigation and 24-item pages,
-  reshuffle on demand or reload, and remember explicit date/title choices.
+- [x] Gallery starts on Random. Each browser keeps its shuffle across navigation,
+  reloads, filters, and 24-item pages. Selecting Random always reshuffles,
+  including when switching from another sort or using the gallery menu.
+  Opening a tab leaves an existing saved shuffle untouched.
   Only the selected sort shows an icon, placed after its label.
 - [x] Wire frontend gallery to read `X-Total-Count` (paginate beyond 60)
 - [x] Revalidate the gallery HTML on reload so new builds replace stale menus.
@@ -71,6 +73,19 @@
   original/large/medium/small image downloads
 - [x] Edit page: Firefox-compatible drag-and-drop uploads + persisted file reorder within a stage
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
+- [x] Gallery tiles open in a new tab by default. Right-click a tile or press
+  Shift+F10 to open or edit it in the current tab, copy its link, or filter
+  by artist or character. Right-click empty space or focus the gallery after
+  the toolbar and press Shift+F10 for gallery actions.
+  Escape returns focus to the tile or gallery. Shift-right-click keeps the browser menu.
+- [x] Context menus fade and scale from the pointer, including near viewport
+  edges. Reduced-motion preferences skip the animation.
+- [x] Character cards link directly to pinned references from their context
+  menus. Pinned and curated artwork use the gallery's new-tab and link actions.
+- [x] Stage thumbnails open or copy a link to a specific image in the viewer.
+  Links respect existing visibility rules. Editors can also set the cover.
+- [x] Right-click inside the viewer to zoom around a point, fit the image to
+  the window, copy its link, or save at the selected resolution.
 - [x] Gallery and detail hearts with browser-local undo, plus a remembered Popular
   sort that starts with the most liked works
 - [x] Focal-point reticle editor on uploaded images (Phase 2)

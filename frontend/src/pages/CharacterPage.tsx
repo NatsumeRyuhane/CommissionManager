@@ -8,6 +8,7 @@ import type {
   CharacterPageCommission,
   CharacterPageSet,
 } from "../api/types";
+import { CardLink } from "../components/CardLink";
 import { Chip } from "../components/Chip";
 import { CommissionPickerModal } from "../components/CommissionPickerModal";
 import { Cover } from "../components/Cover";
@@ -385,12 +386,18 @@ export function CharacterPage() {
               )}
             </div>
             {data.main_reference ? (
-              <Link
-                to={`/commissions/${data.main_reference.commission_id}`}
+              <CardLink
+                commissionId={data.main_reference.commission_id}
+                menuTitle={data.main_reference.title || "Main reference"}
                 className="char-main-ref"
+                secondary={() => canWrite && !busy ? [{
+                  label: "Change reference",
+                  icon: Pencil,
+                  select: () => setPicker({ kind: "main-reference" }),
+                }] : []}
               >
                 <Cover cover={data.main_reference.cover} rounded={false} size="medium" />
-              </Link>
+              </CardLink>
             ) : (
               <div className="char-main-ref placeholder">
                 no reference pinned
@@ -602,10 +609,13 @@ function BookshelfTile({
 }) {
   return (
     <div className="bookshelf-tile">
-      <Link to={`/commissions/${commission.commission_id}`}>
+      <CardLink
+        commissionId={commission.commission_id}
+        menuTitle={commission.title || `Commission #${commission.commission_id}`}
+      >
         <Cover cover={commission.cover} rounded={false} size="thumb" />
         <div className="caption">{commission.title}</div>
-      </Link>
+      </CardLink>
       {editable && (
         <button
           type="button"
