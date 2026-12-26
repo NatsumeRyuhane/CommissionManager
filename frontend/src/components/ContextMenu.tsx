@@ -5,6 +5,7 @@ interface MenuPosition {
   x: number;
   y: number;
   trigger: HTMLElement;
+  fromKeyboard?: boolean;
 }
 
 export interface MenuAction {
@@ -30,7 +31,12 @@ export function useContextMenu() {
       if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
       event.preventDefault();
       const rect = event.currentTarget.getBoundingClientRect();
-      setPosition({ trigger: event.currentTarget, x: rect.left + 12, y: Math.max(0, rect.top) + 12 });
+      setPosition({
+        trigger: event.currentTarget,
+        x: Math.max(0, rect.left) + 12,
+        y: Math.max(0, rect.top) + 12,
+        fromKeyboard: true,
+      });
     },
   };
   return { position, close, trigger };
@@ -64,12 +70,12 @@ export function ContextMenu({ position, title, actions, secondary = [], onClose 
     function onScroll() {
       if (window.scrollX !== scrollX || window.scrollY !== scrollY) onClose();
     }
-    document.addEventListener("pointerdown", dismissOutside, true);
-    document.addEventListener("focusin", dismissOutside);
     // Character shelves can scroll horizontally without moving the window.
     function onContainerScroll(event: Event) {
       if (event.target instanceof Element && event.target.contains(position.trigger)) onClose();
     }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
     document.addEventListener("scroll", onContainerScroll, true);
     window.addEventListener("scroll", onScroll);
     window.addEventListener("resize", onClose);
@@ -90,6 +96,8 @@ export function ContextMenu({ position, title, actions, secondary = [], onClose 
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // Escape and arrow keys belong to the open menu, even inside a viewer.
+    event.stopPropagation();
     if (event.key === "Escape" || event.key === "Tab") {
       if (event.key === "Escape") event.preventDefault();
       finish();

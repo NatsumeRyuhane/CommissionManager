@@ -796,7 +796,7 @@ a.chip:hover,
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 210;
   padding: 7px 14px;
   background: var(--ink);
   color: var(--paper);
@@ -1807,7 +1807,8 @@ p.settings-help { margin: 0 0 12px; }
   position: fixed;
   inset: 0;
   z-index: 200;
-  overflow: hidden;
+  /* Focusing a zoomed image must not scroll the entire viewer and its controls. */
+  overflow: clip;
   background: rgba(12, 11, 9, 0.82);
   animation: overlay-fade 140ms ease-out;
 }
@@ -1828,6 +1829,7 @@ p.settings-help { margin: 0 0 12px; }
   max-height: 100%;
   will-change: transform;
 }
+.image-viewer-canvas:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 .image-viewer-canvas img {
   display: block;
   max-width: calc(100vw - 32px);

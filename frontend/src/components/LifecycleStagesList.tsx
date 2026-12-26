@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ExternalLink, Image as ImageIcon, Link2, Star, Trash2, Upload, X } from "lucide-react";
 
 import type { CommissionFile, CommissionNode, Visibility } from "../api/types";
-import { useCopyLink } from "../hooks/useCopyLink";
+import { useImageLink } from "../hooks/useCopyLink";
 import { Chip } from "./Chip";
 import { ContextMenu, useContextMenu } from "./ContextMenu";
 import { Cover } from "./Cover";
@@ -613,9 +613,7 @@ function LifecycleFileTile({
 }) {
   const editable = Boolean(onSetCover || onDeleteFile || onFileVisibilityChange);
   const menu = useContextMenu();
-  const { id } = useParams();
-  const imageLink = `/commissions/${id}#image-${file.id}`;
-  const { copyLink, notice } = useCopyLink(imageLink);
+  const { imageLink, copyLink, notice } = useImageLink(file.id);
   const [reorderTarget, setReorderTarget] = useState(false);
   const draggable = Boolean(!busy && (onMoveFile || onReorderFile));
   return (
