@@ -75,7 +75,8 @@
 - [x] Gallery: total count (X-Total-Count) + load-more pagination
 - [x] Gallery tiles open in a new tab by default. Right-click a tile or press
   Shift+F10 to open or edit it in the current tab, copy its link, or filter
-  by artist or character. Right-click empty space for gallery actions.
+  by artist or character. Right-click empty space or focus the gallery after
+  the toolbar and press Shift+F10 for gallery actions.
   Escape returns focus to the tile or gallery. Shift-right-click keeps the browser menu.
 - [x] Context menus fade and scale from the pointer, including near viewport
   edges. Reduced-motion preferences skip the animation.

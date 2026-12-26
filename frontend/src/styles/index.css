@@ -488,6 +488,8 @@ a.chip:hover,
 }
 
 /* ---- FurAffinity-style gallery ---- */
+.gallery-results { min-height: calc(100vh - var(--topbar-gap) - var(--topbar-h)); }
+.gallery-results:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .fa-grid {
   display: grid;
   gap: 12px;

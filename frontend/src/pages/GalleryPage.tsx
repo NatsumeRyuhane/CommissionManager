@@ -378,18 +378,7 @@ export function GalleryPage() {
   }
 
   return (
-    <div
-      className="app"
-      tabIndex={-1}
-      onContextMenu={(event) => {
-        if (
-          event.target === event.currentTarget ||
-          (event.target instanceof Element && event.target.matches(".fa-grid, .fa-col, .empty-state"))
-        ) {
-          menu.trigger.onContextMenu(event);
-        }
-      }}
-    >
+    <div className="app">
       {/* tools in order of use: rating filters, sort, search & filter; the
           rarely used Characters link comes last and collapses to its icon
           first when the bar is cramped */}
@@ -497,59 +486,78 @@ export function GalleryPage() {
         </Link>
       </TopBar>
 
-      {/* First load (or a filter change that emptied the grid): fill a screen
-          with placeholders instead of a bare spinner. */}
-      {loading && items.length === 0 && !error && (
-        <FaGallery items={[]} columns={4} skeletonCount={PAGE_SIZE} />
-      )}
-      {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
-      {!loading && !error && items.length === 0 && (
-        <div className="empty-state">
-          {!ratings.length ? (
-            <>
-              <SearchX />
-              <p>Select a rating to see commissions.</p>
-              <button className="btn sm" onClick={() => setRatings(["general"])}>
-                Show General
-              </button>
-            </>
-          ) : activeCount > 0 ? (
-            <>
-              <SearchX />
-              <p>Nothing matches these filters.</p>
-              <button className="btn sm" onClick={resetFilters}>
-                Reset filters
-              </button>
-            </>
-          ) : (
-            <>
-              <ImageOff />
-              <p>
-                No commissions yet.
-                {canWrite && " Click “+ New” to add one."}
-              </p>
-            </>
-          )}
-        </div>
-      )}
-      {items.length > 0 && (
-        <FaGallery
-          items={items}
-          itemFilters={itemFilters}
-          onLikeChange={(id, count) => setItems((current) =>
-            current.map((item) => item.id === id ? { ...item, like_count: count } : item)
-          )}
-          columns={4}
-          // while a "load more" is in flight, tail the grid with placeholders for
-          // the page being fetched (clamped to however many actually remain)
-          skeletonCount={
-            loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - offset) : 0
+      <main
+        className="gallery-results"
+        aria-label="Gallery"
+        aria-haspopup="menu"
+        aria-keyshortcuts="Shift+F10"
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target === event.currentTarget) menu.trigger.onKeyDown(event);
+        }}
+        onContextMenu={(event) => {
+          if (
+            event.target === event.currentTarget ||
+            (event.target instanceof Element && event.target.matches(".fa-grid, .fa-col, .empty-state"))
+          ) {
+            menu.trigger.onContextMenu(event);
           }
-          refreshing={refreshing}
-        />
-      )}
-      {/* drives auto-load; sized to nothing, positioned at the list's end */}
-      {hasMore && <div ref={sentinelRef} className="fa-sentinel" aria-hidden="true" />}
+        }}
+      >
+        {/* First load (or a filter change that emptied the grid): fill a screen
+            with placeholders instead of a bare spinner. */}
+        {loading && items.length === 0 && !error && (
+          <FaGallery items={[]} columns={4} skeletonCount={PAGE_SIZE} />
+        )}
+        {error && <div style={{ padding: 24 }} className="error-text">{error}</div>}
+        {!loading && !error && items.length === 0 && (
+          <div className="empty-state">
+            {!ratings.length ? (
+              <>
+                <SearchX />
+                <p>Select a rating to see commissions.</p>
+                <button className="btn sm" onClick={() => setRatings(["general"])}>
+                  Show General
+                </button>
+              </>
+            ) : activeCount > 0 ? (
+              <>
+                <SearchX />
+                <p>Nothing matches these filters.</p>
+                <button className="btn sm" onClick={resetFilters}>
+                  Reset filters
+                </button>
+              </>
+            ) : (
+              <>
+                <ImageOff />
+                <p>
+                  No commissions yet.
+                  {canWrite && " Click “+ New” to add one."}
+                </p>
+              </>
+            )}
+          </div>
+        )}
+        {items.length > 0 && (
+          <FaGallery
+            items={items}
+            itemFilters={itemFilters}
+            onLikeChange={(id, count) => setItems((current) =>
+              current.map((item) => item.id === id ? { ...item, like_count: count } : item)
+            )}
+            columns={4}
+            // while a "load more" is in flight, tail the grid with placeholders for
+            // the page being fetched (clamped to however many actually remain)
+            skeletonCount={
+              loading && hasMore && !refreshing ? Math.min(PAGE_SIZE, total - offset) : 0
+            }
+            refreshing={refreshing}
+          />
+        )}
+        {/* drives auto-load; sized to nothing, positioned at the list's end */}
+        {hasMore && <div ref={sentinelRef} className="fa-sentinel" aria-hidden="true" />}
+      </main>
       {renderMenu()}
     </div>
   );
