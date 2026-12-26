@@ -143,6 +143,8 @@ export function FaGallery({
               <div className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`} key={it.id}>
                 <Link
                   to={`/commissions/${it.id}`}
+                  target="_blank"
+                  rel="noopener"
                   aria-haspopup={onItemMenu ? "menu" : undefined}
                   aria-keyshortcuts={onItemMenu ? "Shift+F10" : undefined}
                   onContextMenu={(event) => onItemMenu?.(event, it)}
@@ -151,7 +153,7 @@ export function FaGallery({
                       onItemMenu?.(event, it);
                     }
                   }}
-                  aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}`}
+                  aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}, opens in a new tab`}
                   title={isPrivate ? "Not publicly visible" : undefined}
                 >
                   <Cover

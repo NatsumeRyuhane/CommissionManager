@@ -358,8 +358,8 @@ export function GalleryPage() {
       const path = `/commissions/${item.id}`;
       actions.push(
         canWrite
-          ? { label: "Edit commission", icon: Pencil, select: () => navigate(`${path}/edit`) }
-          : { label: "Open commission", icon: ImageIcon, select: () => navigate(path) },
+          ? { label: "Edit in this tab", icon: Pencil, select: () => navigate(`${path}/edit`) }
+          : { label: "Open in this tab", icon: ImageIcon, select: () => navigate(path) },
         { label: "Open in new tab", icon: ExternalLink, select: () => window.open(path, "_blank", "noopener") },
         { label: "Copy link", icon: Link2, select: () => void copyLink(item.id) },
       );
