@@ -39,6 +39,71 @@ silently falling back to insecure dev values. The full set of variables is docum
 
 ---
 
+## Remote MCP access
+
+Connect a Streamable HTTP client to `https://your-gallery.example/api/v1/mcp`
+with a dedicated gallery API key in the **Authorization** header as `Bearer <key>`.
+Use the client's secret store. Keep keys out of prompts and URLs. The existing
+`/api/` reverse proxy covers this endpoint. Serve it over HTTPS. Browser clients
+that send an Origin must match an entry in `CMGR_CORS_ORIGINS` exactly.
+
+- A read key can use `search`, `taxonomy` and `get_commission` with public visibility.
+- A write key also sees private work. Use `create_commission` for private intake,
+  `update_commission` for metadata and covers, and `set_focal_point` for image framing.
+  Lists replace all names in that field. These tools do not delete or publish works.
+- Use `get_commission` to choose a regular stage, then `upload_bytes` with
+  `commission_id`, `node_id`, `file_name` and standard `data_base64` (up to 2 MiB
+  decoded). Use a client that encodes the original bytes. Uploads inherit visibility.
+  A public destination requires explicit `allow_public: true`. Inspect the result
+  before retrying a write. Use the CLI below for large files and duplicate checks.
+
+Writes take effect immediately. Require confirmation in the client. A write key also
+grants broad REST access, so revoke it in **Settings → API keys** when finished.
+
+### OAuth for ChatGPT web
+
+[Custom MCP connections in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+depend on plan and workspace permissions and are currently web-only. The native mobile
+app still needs a separate route such as Codex Remote.
+
+The gallery can act as an [OAuth resource server](https://developers.openai.com/plugins/build/auth).
+You need an external authorization server with discovery, authorization code + PKCE,
+and a registered client or supported dynamic registration. Only use a trusted issuer
+that limits the gallery scope to your owner account. The gallery never handles your
+provider password or issues OAuth tokens.
+
+1. Register the exact resource audience `https://your-gallery.example/api/v1/mcp`
+   and the `gallery.manage` scope at the provider. Configure RS256 JWT access tokens
+   with `iss`, `sub`, `aud`, `iat`, `exp` and a space-separated `scope` claim.
+2. In `deploy/.env`, set the five OAuth variables from [the example](deploy/.env.example).
+   `MCP_PUBLIC_ORIGIN` is the HTTPS gallery origin without a path. Use the provider's
+   exact issuer, HTTPS JWKS URL, and your stable `sub`. Set `MCP_OAUTH_API_KEY` to a
+   dedicated gallery key. A read key limits access to public data. A write key enables
+   private access and edits. For direct backend configuration, prefix each name with
+   `CMGR_`. Leave all five empty to disable OAuth.
+3. Configure attachment hosts below if needed. Rebuild the API and web containers.
+   A request without credentials to `/api/v1/mcp` should return 401 and point to
+   `/.well-known/oauth-protected-resource/api/v1/mcp`. Ensure your proxy serves this
+   JSON endpoint and forwards the Authorization header to the API.
+4. Add the MCP URL using OAuth in ChatGPT web, sign in as the owner, scan tools
+   and test `search` before enabling writes. Revoke the dedicated key to cut off the
+   connection immediately, even for unexpired access tokens. API-key clients continue
+   to work independently.
+
+### File attachments
+
+For clients supporting [OpenAI file references](https://developers.openai.com/plugins/reference),
+set `MCP_FILE_HOSTS` in `deploy/.env` (or `CMGR_MCP_FILE_HOSTS` in the backend environment)
+to a comma-separated list of exact trusted download hostnames. Restart the API and
+refresh the client's tools. Leave it empty to disable `upload_file`. Only allow hosts
+dedicated to serving trusted attachments. A write client can request any path on them.
+Never log request bodies or paste temporary download URLs into chat.
+
+Use `upload_file` with the original attachment, commission ID and stage ID. Supply
+`file_name` if the host omits the original name. Downloads use HTTPS on port 443
+with no redirects, a 45-second timeout and a 32 MiB limit. Files pass through the
+backend and inherit the same visibility rules as `upload_bytes`.
+
 ## Agent uploads
 
 Create a dedicated write key in **Settings → API keys** on the running site.

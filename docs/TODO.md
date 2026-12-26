@@ -12,7 +12,7 @@
 - **Storage:** abstracted layer; `local` filesystem backend first, `s3`/`gcs` later with no schema change.
 - **Auth:** public read; password/session login for admin edit; scoped API keys for machine/agent access.
 - **Deploy:** Docker Compose, single-owner self-host. Dev-first.
-- **Agents:** REST API + scoped API keys now. **MCP server deferred** (see Phase 3).
+- **Agents:** REST and Streamable HTTP MCP with scoped API keys.
 
 ## Phase 1 — Core MVP (complete)
 
@@ -351,7 +351,12 @@
     immediately, independent of this buffer
 
 ## Phase 3 — Optional / advanced (deferred)
-- [ ] MCP server wrapping the REST API (tools: create_commission, upload_file, search, set_focal_point)
+- [x] MCP server at `/api/v1/mcp` for search, detail, taxonomy, private creation,
+  metadata and cover edits, small base64 uploads and focal points
+- [x] Optional MCP `upload_file` for OpenAI attachment references with an exact
+  host allowlist and bounded downloads
+- [x] Optional single-owner MCP OAuth resource server with external issuer, discovery,
+  and revocable gallery key mapping
 - [ ] Advanced search syntax (`tag:x character:"y" -tag:z …`) — proposal in issue #29
 - [ ] Tag i18n: locale-bound translations alongside aliases, surfaced in autocomplete — issue #30
 - [ ] CLIP image2txt accessibility
