@@ -1,11 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  ExternalLink,
   ImageOff,
+  Image as ImageIcon,
+  Link2,
   Loader2,
+  Palette,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
   SearchX,
   Shuffle,
@@ -16,6 +22,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { CommissionListItem, CommissionStatus, ListParams, Rating, SiteSettings } from "../api/types";
 import { FaGallery } from "../components/FaGallery";
+import { GalleryContextMenu, type MenuAction, type MenuPosition } from "../components/GalleryContextMenu";
 import { GalleryFilterMenu, NONE_SENTINEL } from "../components/GalleryFilterMenu";
 import { TopBar } from "../components/TopBar";
 import { useAuth } from "../hooks/useAuth";
@@ -138,6 +145,9 @@ export function GalleryPage() {
   );
   const [site, setSite] = useState<SiteSettings | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [menu, setMenu] = useState<(MenuPosition & { itemId?: number }) | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const [copied, setCopied] = useState(false);
   const [allCats, setAllCats] = useState<string[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [allChars, setAllChars] = useState<string[]>([]);
@@ -304,6 +314,84 @@ export function GalleryPage() {
 
   const ratingFilter = filterGroup(RATING_ORDER, ratings, setRatings);
 
+  useEffect(closeMenu, [closeMenu, query]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function copyLink(id: number) {
+    const url = new URL(`/commissions/${id}`, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      // Clipboard access may be blocked or unavailable on a local HTTP server.
+      window.prompt("Copy commission link", url);
+    }
+  }
+
+  function openMenu(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, item?: CommissionListItem) {
+    const trigger = event.currentTarget;
+    if ("clientX" in event) {
+      // Leave Shift-right-click and touch long presses to the browser.
+      const native = event.nativeEvent;
+      if (event.shiftKey || ("pointerType" in native && native.pointerType === "touch")) return;
+      setMenu({ trigger, itemId: item?.id, x: event.clientX, y: event.clientY });
+    } else {
+      const rect = trigger.getBoundingClientRect();
+      setMenu({ trigger, itemId: item?.id, x: rect.left + 12, y: Math.max(0, rect.top) + 12 });
+    }
+    event.preventDefault();
+  }
+
+  function renderMenu() {
+    if (!menu) return null;
+    // A pending refresh can replace the tile while the menu is open.
+    const item = items.find((it) => it.id === menu.itemId);
+    if (menu.itemId !== undefined && !item) return null;
+    const actions: MenuAction[] = [];
+    const filters: MenuAction[] = [];
+    if (item) {
+      const path = `/commissions/${item.id}`;
+      actions.push(
+        canWrite
+          ? { label: "Edit commission", icon: Pencil, select: () => navigate(`${path}/edit`) }
+          : { label: "Open commission", icon: ImageIcon, select: () => navigate(path) },
+        { label: "Open in new tab", icon: ExternalLink, select: () => window.open(path, "_blank", "noopener") },
+        { label: "Copy link", icon: Link2, select: () => void copyLink(item.id) },
+      );
+      for (const name of item.artists) {
+        filters.push({ label: `Filter by artist · ${name}`, icon: Palette, select: () => setArtists([name]) });
+      }
+      for (const name of item.characters) {
+        filters.push({ label: `Filter by character · ${name}`, icon: Users, select: () => setChars([name]) });
+      }
+    } else {
+      if (canWrite && !creating) {
+        actions.push({ label: "New commission", icon: Plus, select: () => void createNew() });
+      }
+      actions.push(
+        { label: "Search & filter", icon: Search, select: () => setFilterOpen(true) },
+        { label: "Shuffle", icon: Shuffle, select: () => selectSort("random") },
+      );
+      if (activeCount || !ratings.length) {
+        actions.push({ label: "Reset filters", icon: RotateCcw, select: resetFilters });
+      }
+    }
+    return (
+      <GalleryContextMenu
+        position={menu}
+        title={item ? item.title || `Commission #${item.id}` : "Gallery"}
+        actions={actions}
+        filters={filters}
+        onClose={closeMenu}
+      />
+    );
+  }
+
   // creates immediately from the site's stage template and lands on the edit page
   async function createNew() {
     setCreating(true);
@@ -317,7 +405,17 @@ export function GalleryPage() {
   }
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      onContextMenu={(event) => {
+        if (
+          event.target === event.currentTarget ||
+          (event.target instanceof Element && event.target.matches(".fa-grid, .fa-col, .empty-state"))
+        ) {
+          openMenu(event);
+        }
+      }}
+    >
       {/* tools in order of use: rating filters, sort, search & filter; the
           rarely used Characters link comes last and collapses to its icon
           first when the bar is cramped */}
@@ -463,6 +561,7 @@ export function GalleryPage() {
       {items.length > 0 && (
         <FaGallery
           items={items}
+          onItemMenu={openMenu}
           onLikeChange={(id, count) => setItems((current) =>
             current.map((item) => item.id === id ? { ...item, like_count: count } : item)
           )}
@@ -477,6 +576,8 @@ export function GalleryPage() {
       )}
       {/* drives auto-load; sized to nothing, positioned at the list's end */}
       {hasMore && <div ref={sentinelRef} className="fa-sentinel" aria-hidden="true" />}
+      {renderMenu()}
+      {copied && <div className="gallery-copy-notice" role="status">Link copied</div>}
     </div>
   );
 }

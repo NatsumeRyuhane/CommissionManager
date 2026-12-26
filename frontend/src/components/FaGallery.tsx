@@ -1,5 +1,5 @@
 import { EyeOff } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { Link } from "react-router-dom";
 
 import type { CommissionListItem } from "../api/types";
@@ -81,12 +81,17 @@ function useRevealOnView(gridRef: RefObject<HTMLDivElement>) {
  *  `refreshing` dims the current items while a replacement result set loads. */
 export function FaGallery({
   items,
+  onItemMenu,
   onLikeChange,
   columns: maxColumns = 4,
   skeletonCount = 0,
   refreshing = false,
 }: {
   items: CommissionListItem[];
+  onItemMenu?: (
+    event: MouseEvent<HTMLAnchorElement> | KeyboardEvent<HTMLAnchorElement>,
+    item: CommissionListItem,
+  ) => void;
   onLikeChange?: (id: number, count: number) => void;
   columns?: number;
   skeletonCount?: number;
@@ -138,6 +143,14 @@ export function FaGallery({
               <div className={`fa-tile${ratingClass}${isPrivate ? " is-private" : ""}`} key={it.id}>
                 <Link
                   to={`/commissions/${it.id}`}
+                  aria-haspopup={onItemMenu ? "menu" : undefined}
+                  aria-keyshortcuts={onItemMenu ? "Shift+F10" : undefined}
+                  onContextMenu={(event) => onItemMenu?.(event, it)}
+                  onKeyDown={(event) => {
+                    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                      onItemMenu?.(event, it);
+                    }
+                  }}
                   aria-label={`${it.title || `Commission #${it.id}`}${isPrivate ? ", Private" : ""}`}
                   title={isPrivate ? "Not publicly visible" : undefined}
                 >

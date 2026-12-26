@@ -726,6 +726,70 @@ a.chip:hover,
   justify-content: center;
 }
 
+/* The context menu lives outside the animated, clipped gallery tiles. */
+.gallery-menu {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transition-property: none;
+  z-index: 60;
+  width: min(248px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
+}
+.gallery-menu-title {
+  padding: 5px 9px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.gallery-menu [role="separator"] {
+  margin: 4px 6px;
+  border-top: 1px solid var(--rule);
+}
+.gallery-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--r);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.gallery-menu button svg { flex: none; color: var(--ink-2); }
+.gallery-menu button:hover { background: var(--paper-2); }
+.gallery-menu button:focus-visible {
+  background: var(--cat-bg);
+  outline: 1px solid var(--accent);
+}
+.gallery-copy-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 7px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--r);
+  pointer-events: none;
+}
+
 /* ---- popover (filter menu) ---- */
 .popover-scrim {
   position: fixed;
