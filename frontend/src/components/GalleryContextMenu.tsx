@@ -25,8 +25,12 @@ export function GalleryContextMenu({ position, title, actions, filters, onClose 
   useLayoutEffect(() => {
     const menu = ref.current!;
     const { clientWidth, clientHeight } = document.documentElement;
-    menu.style.left = `${Math.max(8, Math.min(position.x, clientWidth - menu.offsetWidth - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(position.y, clientHeight - menu.offsetHeight - 8))}px`;
+    const left = Math.max(8, Math.min(position.x, clientWidth - menu.offsetWidth - 8));
+    const top = Math.max(8, Math.min(position.y, clientHeight - menu.offsetHeight - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    // Grow from the click even when the menu opens above or left of it.
+    menu.style.transformOrigin = `${position.x - left}px ${position.y - top}px`;
     menu.querySelector("button")?.focus({ preventScroll: true });
 
     function dismissOutside(event: Event) {

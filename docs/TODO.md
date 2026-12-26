@@ -75,6 +75,8 @@
   Shift+F10 to open or edit it in the current tab, copy its link, or filter
   by artist or character. Right-click empty space for gallery actions.
   Shift-right-click keeps the browser menu.
+- [x] Context menus fade and scale from the pointer, including near viewport
+  edges. Reduced-motion preferences skip the animation.
 - [x] Gallery and detail hearts with browser-local undo, plus a remembered Popular
   sort that starts with the most liked works
 - [x] Focal-point reticle editor on uploaded images (Phase 2)
