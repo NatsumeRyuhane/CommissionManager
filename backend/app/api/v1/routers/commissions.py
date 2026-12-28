@@ -167,6 +167,8 @@ def list_commissions(
     if not _can_view_private(principal):
         filtered = [c for c in filtered if crud.publicly_visible(c, visibility_context)]
 
+    reverse = order == "desc"
+
     def sort_key(c: Commission):
         if sort == "popular":
             return c.like_count
@@ -177,10 +179,9 @@ def list_commissions(
         meta = c.meta
         if sort == "title":
             return (meta.title or "").lower() if meta else ""
-        # "date" sorts by the latest update: the topmost stage's start date
-        return crud.commission_date(c) or date.min
+        return crud.commission_date_sort_key(c, reverse=reverse)
 
-    filtered.sort(key=sort_key, reverse=(order == "desc"))
+    filtered.sort(key=sort_key, reverse=reverse)
     response.headers["X-Total-Count"] = str(len(filtered))
     page = filtered[offset : offset + limit]
     return [

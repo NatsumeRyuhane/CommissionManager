@@ -233,6 +233,20 @@ def test_eligible_commissions_defaults_to_tagged_only(admin_client: TestClient):
     )
 
 
+def test_eligible_commissions_put_undated_works_last(admin_client: TestClient):
+    known = _commission_with_cover(admin_client, title="Known", characters=["Heiyao"])
+    unknown = _commission_with_cover(admin_client, title="Unknown", characters=["Heiyao"])
+    for commission, started_at in [(known, "2021-01-01T00:00:00Z"), (unknown, None)]:
+        res = admin_client.patch(
+            f"/api/v1/nodes/{_delivered_node(commission)['id']}", json={"started_at": started_at}
+        )
+        assert res.status_code == 200, res.text
+
+    char_id = _character_id(admin_client, "Heiyao")
+    eligible = admin_client.get(f"/api/v1/characters/{char_id}/page/eligible-commissions")
+    assert [c["commission_id"] for c in eligible.json()] == [known["id"], unknown["id"]]
+
+
 def test_eligible_commissions_can_exclude_set_members(admin_client: TestClient):
     cmsn_a = _commission_with_cover(admin_client, title="A", characters=["Heiyao"])
     cmsn_b = _commission_with_cover(admin_client, title="B", characters=["Heiyao"])

@@ -248,7 +248,10 @@
   - **Breaking:** `commission_metadata.completed_at` dropped (with its visibility field
     plumbing) — the topmost stage is the most recent update, so the "date" sort,
     date_from/date_to filters, and character-page recency derive from the topmost stage's
-    start date (fallback: created_at). Copy-JSON loses its `date` key
+    start date. Copy-JSON loses its `date` key
+  - [x] Missing topmost stage dates and commissions without stages sort last in
+    both directions and in the character picker. Date filters exclude them.
+    Record creation time no longer supplies a missing stage date.
   - The toolbar and popup share independent General, Mature and Adult filters.
     The gallery starts on General and resets to General. Turning all ratings
     off shows a prompt to select a rating.

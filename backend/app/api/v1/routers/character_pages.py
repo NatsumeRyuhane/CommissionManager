@@ -1,8 +1,6 @@
 """Character page (profile + curated commission showcases) endpoints."""
 from __future__ import annotations
 
-from datetime import date
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -346,7 +344,7 @@ def list_eligible_commissions(
     commissions = list(db.scalars(stmt))
     # newest update first: the topmost stage's date stands in for the commission
     commissions.sort(
-        key=lambda c: (crud.commission_date(c) or date.min, c.id), reverse=True
+        key=lambda c: (crud.commission_date_sort_key(c, reverse=True), c.id), reverse=True
     )
     payloads: list[CharacterPageCommission] = []
     for c in commissions:
