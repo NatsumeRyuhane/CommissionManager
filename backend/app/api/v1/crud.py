@@ -692,13 +692,19 @@ def ordered_nodes(commission: Commission) -> list[CommissionNode]:
 
 
 def commission_date(commission: Commission) -> date | None:
-    """The commission's date for sorting/filtering: the topmost stage is the
-    most recent update, so its start date stands in; stage-less commissions
-    fall back to their creation date."""
+    """Only the topmost regular stage determines the work's date."""
     nodes = ordered_nodes(commission)
     if nodes and nodes[0].started_at:
         return nodes[0].started_at.date()
-    return commission.created_at.date() if commission.created_at else None
+    return None
+
+
+def commission_date_sort_key(commission: Commission, *, reverse: bool) -> tuple[bool, date | None]:
+    """Keep unknown dates last, even when the caller reverses the sort."""
+    value = commission_date(commission)
+    if reverse:
+        return value is not None, value
+    return value is None, value
 
 
 def _cover(

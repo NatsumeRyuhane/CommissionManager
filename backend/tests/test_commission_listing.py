@@ -22,7 +22,7 @@ def _node(comm: dict, name: str = "Delivered") -> dict:
     return next(node for node in comm["nodes"] if node["name"] == name)
 
 
-def _set_stage_date(admin_client: TestClient, comm: dict, started_at: str) -> None:
+def _set_stage_date(admin_client: TestClient, comm: dict, started_at: str | None) -> None:
     """The topmost stage's date stands in as the commission's date."""
     res = admin_client.patch(
         f"/api/v1/nodes/{_node(comm)['id']}", json={"started_at": started_at}
@@ -167,6 +167,25 @@ def test_list_sorting_by_title_and_date(admin_client: TestClient):
         "/api/v1/commissions", params={"sort": "date", "order": "desc"}
     ).json()
     assert [item["title"] for item in by_date] == ["alpha", "Charlie", "Bravo"]
+
+
+def test_unknown_dates_sort_last_and_do_not_match_date_filters(admin_client: TestClient):
+    undated = _make(admin_client, title="Unknown", node_names=["Delivered", "Sketching"])
+    _set_stage_date(admin_client, undated, None)
+    _make(admin_client, title="No stages", node_names=[])
+    _set_stage_date(admin_client, _make(admin_client, title="Old"), "2020-01-01T00:00:00Z")
+    _set_stage_date(admin_client, _make(admin_client, title="New"), "2021-01-01T00:00:00Z")
+
+    def titles(**params):
+        res = admin_client.get("/api/v1/commissions", params=params)
+        assert res.status_code == 200, res.text
+        return [item["title"] for item in res.json()]
+
+    assert titles() == ["New", "Old", "Unknown", "No stages"]
+    assert titles(sort="date", order="asc") == ["Old", "New", "Unknown", "No stages"]
+    assert titles(order="desc", offset=1, limit=2) == ["Old", "Unknown"]
+    assert titles(date_from="2020-01-01") == ["New", "Old"]
+    assert titles(date_to="9999-12-31") == ["New", "Old"]
 
 
 def test_random_sort_is_stable_across_pages_and_filters(admin_client: TestClient):
