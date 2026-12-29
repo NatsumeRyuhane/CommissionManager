@@ -221,9 +221,10 @@
   - Dropped `current_stage` everywhere (API list/detail, copy-json, chips, crumb, rail block):
     the topmost stage conveys progress — **breaking API change**
   - Image viewer reworked Preview-style: floats over the page on a translucent backdrop,
-    controls on top, thumbnail pill at the bottom, click the dark area to dismiss,
-    wheel/trackpad + touch pinch zoom with pan and double-click zoom; resolution choice
-    persists in localStorage and re-applies across image switches (clamped per file)
+    controls on top and a thumbnail pill at the bottom. Click the image to zoom in at
+    the pointer or reset zoom and pan. Click the backdrop to dismiss. Wheel, trackpad
+    and pinch zoom support drag-to-pan. Resolution choice persists in localStorage
+    and re-applies across image switches (clamped per file)
   - Detail page: in-page cover removed (stage tiles open the viewer); lifecycle joined the
     left column and the metadata rail is sticky on desktop
   - Title nullable: omitted/blank/null titles store NULL (migration folds existing

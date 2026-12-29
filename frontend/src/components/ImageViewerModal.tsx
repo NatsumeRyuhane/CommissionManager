@@ -231,7 +231,7 @@ export function ImageViewerModal({
   // live pointers on the stage; two of them = pinch
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinchDistance = useRef(0);
-  const moved = useRef(false);
+  const clickStart = useRef<{ x: number; y: number; onImage: boolean } | null>(null);
   const transformRef = useRef(transform);
   transformRef.current = transform;
 
@@ -288,7 +288,10 @@ export function ImageViewerModal({
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    moved.current = false;
+    // Pointer capture can retarget the click to the stage, even over the image.
+    clickStart.current = pointers.current.size === 1
+      ? { x: event.clientX, y: event.clientY, onImage: event.target instanceof HTMLImageElement }
+      : null;
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       pinchDistance.current = Math.hypot(a.x - b.x, a.y - b.y);
@@ -300,7 +303,8 @@ export function ImageViewerModal({
     const previous = pointers.current.get(event.pointerId);
     if (!previous) return;
     const next = { x: event.clientX, y: event.clientY };
-    if (Math.hypot(next.x - previous.x, next.y - previous.y) > 3) moved.current = true;
+    const start = clickStart.current;
+    if (start && Math.hypot(next.x - start.x, next.y - start.y) > 3) clickStart.current = null;
     pointers.current.set(event.pointerId, next);
 
     if (pointers.current.size === 2) {
@@ -327,21 +331,21 @@ export function ImageViewerModal({
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.type === "pointercancel") clickStart.current = null;
     pointers.current.delete(event.pointerId);
     pinchDistance.current = 0;
   }
 
   function onStageClick(event: React.MouseEvent<HTMLDivElement>) {
-    // dismiss on a clean click on the dark area; drags, pinches, and clicks
-    // on the image or floating controls don't close
-    if (moved.current) return;
-    if ((event.target as HTMLElement).closest("[data-viewer-keep]")) return;
-    onClose();
-  }
-
-  function onDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
+    const start = clickStart.current;
+    clickStart.current = null;
+    if (!start) return;
+    if (!start.onImage) {
+      onClose();
+      return;
+    }
     const point = stagePoint(event.clientX, event.clientY);
-    setTransform((current) => zoomAt(current, point, current.scale > 1 ? 1 : 2.5));
+    setTransform((current) => current.scale > 1 ? IDENTITY : zoomAt(current, point, 2.5));
   }
 
   function choosePreset(value: string) {
@@ -432,7 +436,6 @@ export function ImageViewerModal({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onClick={onStageClick}
-        onDoubleClick={onDoubleClick}
       >
         <div
           className="image-viewer-canvas"
@@ -441,7 +444,6 @@ export function ImageViewerModal({
           aria-label="Image actions"
           tabIndex={0}
           {...menu.trigger}
-          data-viewer-keep
           style={{
             transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
             cursor: transform.scale > 1 ? "grab" : "zoom-in",
@@ -461,13 +463,13 @@ export function ImageViewerModal({
       {renderMenu()}
       {notice}
       {sourceLoading && (
-        <div className="image-viewer-loading" data-viewer-keep role="status">
+        <div className="image-viewer-loading" role="status">
           <Loader2 size={15} className="spin" />
           Preparing image…
         </div>
       )}
 
-      <header className="image-viewer-top" data-viewer-keep>
+      <header className="image-viewer-top">
         <div className="image-viewer-meta">
           <strong>{active.label || `${active.format.toUpperCase()} image`}</strong>
           <span className="mono-sm">
@@ -513,7 +515,6 @@ export function ImageViewerModal({
           <button
             className="image-viewer-nav previous"
             type="button"
-            data-viewer-keep
             onClick={() => onSelect(previous.id)}
             title="Previous image"
             aria-label="Previous image"
@@ -523,7 +524,6 @@ export function ImageViewerModal({
           <button
             className="image-viewer-nav next"
             type="button"
-            data-viewer-keep
             onClick={() => onSelect(next.id)}
             title="Next image"
             aria-label="Next image"
@@ -534,14 +534,13 @@ export function ImageViewerModal({
       )}
 
       {error && (
-        <div className="image-viewer-error error-text" data-viewer-keep>
+        <div className="image-viewer-error error-text">
           {error}
         </div>
       )}
       {images.length > 1 && (
         <div
           className="image-viewer-thumbnails"
-          data-viewer-keep
           aria-label={`${nodeName} image thumbnails`}
         >
           {images.map((file, imageIndex) => (
