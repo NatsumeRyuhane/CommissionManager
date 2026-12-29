@@ -20,6 +20,17 @@ os.environ.setdefault("CMGR_STORAGE_BACKEND", "local")
 os.environ.setdefault("CMGR_STORAGE_LOCAL_ROOT", "./data/storage")
 os.environ.setdefault("CMGR_CORS_ORIGINS", '["http://localhost:5173"]')
 
+# Never connect to an external OAuth provider or download attachments during tests.
+for name in (
+    "PUBLIC_ORIGIN",
+    "OAUTH_ISSUER",
+    "OAUTH_JWKS_URL",
+    "OAUTH_SUBJECT",
+    "OAUTH_API_KEY",
+    "FILE_HOSTS",
+):
+    os.environ[f"CMGR_MCP_{name}"] = ""
+
 import app.models  # noqa: E402, F401  (register all tables on Base.metadata)
 from app.core.config import settings  # noqa: E402
 from app.db import Base, get_db  # noqa: E402

@@ -80,4 +80,10 @@ See `docs/schema.dbml` for the canonical schema. App-layer invariants:
   `files_endpoint` / `public_images_endpoint` URLs — never credentials.
 - Optional `X-Upload-ID` UUIDs let agents poll `GET /uploads/{upload_id}/progress` for temporary,
   process-local upload progress. Percentages represent server-received multipart request bytes.
-- **MCP server is deferred** (Phase 3): a thin wrapper over this REST API.
+- Streamable HTTP MCP at `/api/v1/mcp` dispatches a fixed set of tools through an in-process
+  REST client per request. It ignores browser cookies and checks the bearer key against
+  `auth/me`. REST routes enforce the same access and storage rules as for other agents.
+  Optional OAuth verifies the configured issuer's signed access token, owner subject,
+  MCP audience and scope before mapping to a dedicated revocable key. OAuth tokens
+  never reach the internal REST API. Discovery uses the configured public origin.
+  The API lifespan owns the stateless MCP session manager. No worker affinity is required.
